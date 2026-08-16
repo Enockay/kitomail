@@ -1,0 +1,62 @@
+# KitoMail Postfix config — Phase 1 (single mail server, database-backed virtual domains)
+smtpd_banner = $myhostname ESMTP
+biff = no
+readme_directory = no
+compatibility_level = 3
+
+myhostname = ${MAIL_HOSTNAME}
+mydomain = ${MAIL_HOSTNAME}
+myorigin = $mydomain
+mydestination = localhost
+mynetworks = 127.0.0.0/8, [::1]/128
+inet_interfaces = all
+inet_protocols = ipv4
+
+# --- Virtual mailbox domains/users/aliases, backed by Postgres ---
+virtual_mailbox_domains = pgsql:/etc/postfix/pgsql/virtual-mailbox-domains.cf
+virtual_mailbox_maps = pgsql:/etc/postfix/pgsql/virtual-mailbox-maps.cf
+virtual_alias_maps = pgsql:/etc/postfix/pgsql/virtual-alias-maps.cf
+
+# Delivery handed off to Dovecot via LMTP; Dovecot resolves the actual Maildir path.
+virtual_transport = lmtp:unix:private/dovecot-lmtp
+
+# --- SASL auth for authenticated client submission (587/465), delegated to Dovecot ---
+smtpd_sasl_type = dovecot
+smtpd_sasl_path = private/auth
+smtpd_sasl_auth_enable = yes
+smtpd_sasl_security_options = noanonymous
+smtpd_sasl_local_domain =
+broken_sasl_auth_clients = yes
+
+smtpd_recipient_restrictions =
+    permit_sasl_authenticated,
+    permit_mynetworks,
+    reject_unauth_destination,
+    reject_unknown_recipient_domain,
+    reject_non_fqdn_recipient
+
+smtpd_relay_restrictions =
+    permit_sasl_authenticated,
+    permit_mynetworks,
+    reject_unauth_destination
+
+# --- TLS ---
+smtpd_tls_cert_file = /etc/postfix/certs/fullchain.pem
+smtpd_tls_key_file = /etc/postfix/certs/privkey.pem
+smtpd_tls_security_level = may
+smtpd_tls_auth_only = yes
+smtp_tls_security_level = may
+smtpd_tls_protocols = !SSLv2, !SSLv3, !TLSv1, !TLSv1.1
+smtp_tls_protocols = !SSLv2, !SSLv3, !TLSv1, !TLSv1.1
+
+# --- Milters: rspamd (filtering) then OpenDKIM (signing) ---
+milter_default_action = accept
+milter_protocol = 6
+smtpd_milters = inet:rspamd:11332, inet:opendkim:8891
+non_smtpd_milters = $smtpd_milters
+
+# --- Anti-abuse basics ---
+smtpd_helo_required = yes
+disable_vrfy_command = yes
+message_size_limit = 26214400
+smtpd_client_connection_rate_limit = 30

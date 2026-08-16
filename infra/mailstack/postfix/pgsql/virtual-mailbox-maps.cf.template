@@ -1,0 +1,5 @@
+hosts = ${DB_HOST}:${DB_PORT}
+user = ${DB_USER}
+password = ${DB_PASSWORD}
+dbname = ${DB_NAME}
+query = SELECT 1 FROM mailboxes m JOIN domains d ON m.domain_id = d.id WHERE d.domain_name = '%d' AND m.local_part = '%u' AND m.active = true AND d.active = true

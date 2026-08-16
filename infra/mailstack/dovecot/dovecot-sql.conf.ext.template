@@ -1,0 +1,18 @@
+driver = pgsql
+connect = host=${DB_HOST} port=${DB_PORT} dbname=${DB_NAME} user=${DB_USER} password=${DB_PASSWORD}
+default_pass_scheme = SHA512-CRYPT
+
+password_query = \
+    SELECT m.local_part AS user, m.password_hash AS password \
+    FROM mailboxes m JOIN domains d ON m.domain_id = d.id \
+    WHERE d.domain_name = '%d' AND m.local_part = '%n' AND m.active = true AND d.active = true
+
+user_query = \
+    SELECT '/var/mail/vhosts/%d/%n' AS home, 5000 AS uid, 5000 AS gid \
+    FROM mailboxes m JOIN domains d ON m.domain_id = d.id \
+    WHERE d.domain_name = '%d' AND m.local_part = '%n' AND m.active = true AND d.active = true
+
+iterate_query = \
+    SELECT m.local_part AS user, d.domain_name AS domain \
+    FROM mailboxes m JOIN domains d ON m.domain_id = d.id \
+    WHERE m.active = true AND d.active = true

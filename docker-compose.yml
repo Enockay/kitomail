@@ -1,0 +1,54 @@
+# KitoMail — Phase 1 mail stack (Postfix, Dovecot, rspamd, OpenDKIM)
+# Deployed as a Docker Compose resource in Coolify.
+# Postgres is NOT included here — it's the existing shared Coolify Postgres instance
+# (see infra/mailstack/.env for connection details).
+
+services:
+  postfix:
+    build: ./infra/mailstack/postfix
+    hostname: ${MAIL_HOSTNAME}
+    env_file:
+      - ./infra/mailstack/.env
+    ports:
+      - "25:25"
+      - "587:587"
+      - "465:465"
+    volumes:
+      - postfix-sockets:/var/spool/postfix/private
+      - ./infra/mailstack/certs:/etc/postfix/certs:ro
+    depends_on:
+      - rspamd
+      - opendkim
+    restart: unless-stopped
+
+  dovecot:
+    build: ./infra/mailstack/dovecot
+    hostname: ${MAIL_HOSTNAME}
+    env_file:
+      - ./infra/mailstack/.env
+    ports:
+      - "143:143"
+      - "993:993"
+    volumes:
+      - postfix-sockets:/var/spool/postfix/private
+      - mail-data:/var/mail/vhosts
+      - ./infra/mailstack/certs:/etc/dovecot/certs:ro
+    restart: unless-stopped
+
+  rspamd:
+    build: ./infra/mailstack/rspamd
+    restart: unless-stopped
+
+  opendkim:
+    build: ./infra/mailstack/opendkim
+    environment:
+      DKIM_DOMAIN: kynetraai.com
+      DKIM_SELECTOR: kito1
+    volumes:
+      - dkim-keys:/etc/opendkim/keys
+    restart: unless-stopped
+
+volumes:
+  postfix-sockets:
+  mail-data:
+  dkim-keys:
