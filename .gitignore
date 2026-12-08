@@ -24,3 +24,6 @@ secrets/
 
 # Blueprint (confidential, keep out of git)
 *.pdf
+
+# Celery beat runtime state
+celerybeat-schedule*
