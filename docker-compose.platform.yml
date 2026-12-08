@@ -1,0 +1,79 @@
+# KitoMail platform stack (blueprint section 22.2): API, workers, Postgres, Redis, Caddy.
+# Local overrides live in docker-compose.dev.yml. The mail stack (Postfix, Dovecot) is docker-compose.yml.
+name: kitomail-platform
+
+services:
+  caddy:
+    image: caddy:2
+    ports: ["80:80", "443:443"]
+    volumes:
+      - ./infra/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - ./frontend/dist:/srv/frontend:ro
+    depends_on: [api]
+    restart: unless-stopped
+
+  api:
+    build: ./backend
+    image: kitomail-backend:latest
+    command: gunicorn app.main:app -k uvicorn.workers.UvicornWorker -w 4 -b 0.0.0.0:8000
+    env_file: .env
+    depends_on:
+      db: {condition: service_healthy}
+      redis: {condition: service_started}
+    restart: unless-stopped
+
+  worker:
+    build: ./backend
+    image: kitomail-backend:latest
+    command: celery -A app.workers.celery_app worker -Q critical,bulk -c 4 --loglevel=INFO
+    env_file: .env
+    depends_on:
+      db: {condition: service_healthy}
+      redis: {condition: service_started}
+    restart: unless-stopped
+
+  beat:
+    build: ./backend
+    image: kitomail-backend:latest
+    command: celery -A app.workers.celery_app beat --loglevel=INFO
+    env_file: .env
+    depends_on: [redis]
+    restart: unless-stopped
+
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: kito
+      POSTGRES_USER: kito_owner
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      KITO_APP_PASSWORD: ${KITO_APP_PASSWORD}
+      KITO_WORKER_PASSWORD: ${KITO_WORKER_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./infra/postgres/init.sh:/docker-entrypoint-initdb.d/01-init.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U kito_owner -d kito"]
+      interval: 5s
+      retries: 10
+    restart: unless-stopped
+
+  redis:
+    image: redis:7
+    command: redis-server --appendonly yes
+    volumes: [redisdata:/data]
+    restart: unless-stopped
+
+  engine:
+    # Stalwart or Mailcow, decided in the phase 0 spike. Pin an exact version before production.
+    image: stalwartlabs/stalwart:latest
+    ports: ["25:25", "465:465", "587:587", "993:993"]
+    volumes:
+      - /mnt/mailvol/engine:/opt/stalwart
+    profiles: ["mail"]
+    restart: unless-stopped
+
+volumes:
+  caddy_data: {}
+  pgdata: {}
+  redisdata: {}

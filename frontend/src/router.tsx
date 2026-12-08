@@ -1,0 +1,52 @@
+import { createBrowserRouter } from "react-router-dom";
+import { AppShell } from "@/components/layout/AppShell";
+import { ForgotPasswordPage } from "@/features/auth/ForgotPasswordPage";
+import { LoginPage } from "@/features/auth/LoginPage";
+import { RegisterPage } from "@/features/auth/RegisterPage";
+import { ResetPasswordPage } from "@/features/auth/ResetPasswordPage";
+import { VerifyEmailPage } from "@/features/auth/VerifyEmailPage";
+import { DashboardPage } from "@/features/dashboard/DashboardPage";
+import { AddDomainWizard } from "@/features/domains/AddDomainWizard";
+import { DomainDetailPage } from "@/features/domains/DomainDetailPage";
+import { DomainsPage } from "@/features/domains/DomainsPage";
+import { MailboxDetailPage } from "@/features/mailboxes/MailboxDetailPage";
+import { MailboxesPage } from "@/features/mailboxes/MailboxesPage";
+import { PublicSetupPage } from "@/features/setup/PublicSetupPage";
+import { RequireAuth, RequireRole } from "@/routes/guards";
+
+function Placeholder({ title }: { title: string }) {
+  return (
+    <div>
+      <h1 className="text-2xl font-semibold">{title}</h1>
+      <p className="mt-2 text-sm text-muted">Coming in a later phase of the roadmap.</p>
+    </div>
+  );
+}
+
+const ADMIN = ["owner", "admin"];
+
+// Route list from section 18.2.
+export const router = createBrowserRouter([
+  {
+    path: "/",
+    element: <RequireAuth><AppShell /></RequireAuth>,
+    children: [
+      { index: true, element: <DashboardPage /> },
+      { path: "domains", element: <DomainsPage /> },
+      { path: "domains/new", element: <RequireRole roles={ADMIN}><AddDomainWizard /></RequireRole> },
+      { path: "domains/:id", element: <RequireRole roles={ADMIN}><DomainDetailPage /></RequireRole> },
+      { path: "mailboxes", element: <MailboxesPage /> },
+      { path: "mailboxes/:id", element: <MailboxDetailPage /> },
+      { path: "aliases", element: <Placeholder title="Aliases" /> },
+      { path: "billing", element: <Placeholder title="Billing" /> },
+      { path: "team", element: <Placeholder title="Team" /> },
+      { path: "settings", element: <Placeholder title="Settings" /> },
+    ],
+  },
+  { path: "/login", element: <LoginPage /> },
+  { path: "/register", element: <RegisterPage /> },
+  { path: "/verify-email", element: <VerifyEmailPage /> },
+  { path: "/forgot-password", element: <ForgotPasswordPage /> },
+  { path: "/reset-password", element: <ResetPasswordPage /> },
+  { path: "/setup/:token", element: <PublicSetupPage /> },
+]);

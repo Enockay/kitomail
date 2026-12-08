@@ -1,0 +1,40 @@
+# Section 13.5. Confirm on_demand_tls syntax against the installed Caddy version.
+{
+	email ops@kitomail.com
+	on_demand_tls {
+		ask http://api:8000/internal/tls-ask
+	}
+}
+
+app.kitomail.com {
+	handle /api/* {
+		reverse_proxy api:8000
+	}
+	handle {
+		root * /srv/frontend
+		try_files {path} /index.html
+		file_server
+	}
+}
+
+# autoconfig.<customer>, autodiscover.<customer>, mta-sts.<customer>
+https:// {
+	tls {
+		on_demand
+	}
+	@autoconfig host autoconfig.*
+	@autodiscover host autodiscover.*
+	@mtasts host mta-sts.*
+	handle @autoconfig {
+		rewrite * /public/autoconfig{uri}
+		reverse_proxy api:8000
+	}
+	handle @autodiscover {
+		rewrite * /public/autodiscover{uri}
+		reverse_proxy api:8000
+	}
+	handle @mtasts {
+		rewrite * /public/mta-sts{uri}
+		reverse_proxy api:8000
+	}
+}

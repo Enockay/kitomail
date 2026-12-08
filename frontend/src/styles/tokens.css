@@ -1,0 +1,27 @@
+/* Design tokens from the KitoMail screens canvas. */
+:root {
+  --bg: #F3F5F9;          /* page */
+  --surface: #FFFFFF;     /* cards */
+  --border: #E4E8F0;
+  --border-strong: #D5DCE8;
+  --text: #0E1A2B;
+  --muted: #5A6A82;
+  --navy: #0E1A2B;        /* sidebar */
+  --navy-muted: #8D9CB4;
+  --navy-text: #A9B6CB;
+  --primary: #3556E8;
+  --primary-ink: #2B47C7;
+  --primary-soft: #E8EDFF;
+  --ok: #0B7A53;
+  --ok-soft: #E3F6EE;
+  --danger: #B3261E;
+  --danger-strong: #C0313B;
+  --danger-soft: #FDE7E6;
+  --danger-border: #F4B9B6;
+  --warn: #8A5A00;
+  --warn-strong: #C98A00;
+  --warn-soft: #FFF2D6;
+  --neutral: #4A5A72;
+  --neutral-soft: #EDF0F5;
+  --accent: var(--primary);
+}

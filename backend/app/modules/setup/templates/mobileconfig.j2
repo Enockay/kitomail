@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>PayloadType</key><string>Configuration</string>
+  <key>PayloadVersion</key><integer>1</integer>
+  <key>PayloadIdentifier</key><string>com.kitomail.mail.{{ mailbox_id }}</string>
+  <key>PayloadUUID</key><string>{{ profile_uuid }}</string>
+  <key>PayloadDisplayName</key><string>{{ address }}</string>
+  <key>PayloadDescription</key><string>Adds the {{ address }} mailbox to Mail. You will be asked for the password.</string>
+  <key>PayloadOrganization</key><string>{{ brand }}</string>
+  <key>PayloadContent</key>
+  <array>
+    <dict>
+      <key>PayloadType</key><string>com.apple.mail.managed</string>
+      <key>PayloadVersion</key><integer>1</integer>
+      <key>PayloadIdentifier</key><string>com.kitomail.mail.{{ mailbox_id }}.account</string>
+      <key>PayloadUUID</key><string>{{ account_uuid }}</string>
+      <key>PayloadDisplayName</key><string>{{ address }}</string>
+      <key>EmailAccountType</key><string>EmailTypeIMAP</string>
+      <key>EmailAccountDescription</key><string>{{ address }}</string>
+      <key>EmailAccountName</key><string>{{ display_name }}</string>
+      <key>EmailAddress</key><string>{{ address }}</string>
+      <key>IncomingMailServerHostName</key><string>{{ mail_host }}</string>
+      <key>IncomingMailServerPortNumber</key><integer>993</integer>
+      <key>IncomingMailServerUseSSL</key><true/>
+      <key>IncomingMailServerUsername</key><string>{{ address }}</string>
+      <key>IncomingMailServerAuthentication</key><string>EmailAuthPassword</string>
+      <key>OutgoingMailServerHostName</key><string>{{ mail_host }}</string>
+      <key>OutgoingMailServerPortNumber</key><integer>465</integer>
+      <key>OutgoingMailServerUseSSL</key><true/>
+      <key>OutgoingMailServerUsername</key><string>{{ address }}</string>
+      <key>OutgoingMailServerAuthentication</key><string>EmailAuthPassword</string>
+      <key>OutgoingPasswordSameAsIncomingPassword</key><true/>
+    </dict>
+  </array>
+</dict>
+</plist>

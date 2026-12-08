@@ -1,0 +1,122 @@
+"""Compare desired records with the live zone and produce a reviewable change plan (section 11.4).
+
+Nothing is written until the plan is approved. Unrelated records are never touched.
+"""
+
+from dataclasses import asdict, dataclass
+
+from .providers.base import DnsRecordData
+from .records import DesiredRecord
+from .spf import MAX_LOOKUPS, count_lookups, extract_includes, is_spf, merge_spf
+
+# TXT records that must be unique at their host, identified by their value prefix.
+_SINGLETON_TXT_PREFIXES = ("v=dmarc1", "v=dkim1", "kitomail-verify=", "v=stsv1", "v=tlsrptv1")
+
+
+@dataclass(frozen=True)
+class PlanItem:
+    action: str                     # create, update, delete, conflict
+    type: str
+    host: str
+    before: str | None
+    after: str | None
+    reason: str
+    destructive: bool = False
+    purpose: str | None = None
+    record: DnsRecordData | None = None   # full desired record for create/update
+
+    def to_json(self) -> dict:
+        d = asdict(self)
+        return d
+
+
+def _norm_host(v: str) -> str:
+    return v.strip().rstrip(".").lower()
+
+
+def _norm_txt(v: str) -> str:
+    return v.strip().strip('"')
+
+
+def matches(desired: DnsRecordData, current: DnsRecordData) -> bool:
+    if desired.type != current.type or _norm_host(desired.host) != _norm_host(current.host):
+        return False
+    if desired.type == "TXT":
+        return _norm_txt(desired.value) == _norm_txt(current.value)
+    if _norm_host(desired.value) != _norm_host(current.value):
+        return False
+    if desired.type == "MX":
+        return desired.priority == current.priority
+    if desired.type == "SRV":
+        return (desired.priority, desired.weight, desired.port) == (current.priority, current.weight, current.port)
+    return True
+
+
+def _txt_prefix(value: str) -> str | None:
+    v = _norm_txt(value).lower()
+    return next((p for p in _SINGLETON_TXT_PREFIXES if v.startswith(p)), None)
+
+
+def plan_changes(desired: list[DesiredRecord], current: list[DnsRecordData]) -> list[PlanItem]:
+    items: list[PlanItem] = []
+    for dr in desired:
+        d = dr.record
+        host = _norm_host(d.host)
+        at_host = [c for c in current if _norm_host(c.host) == host]
+        same_type = [c for c in at_host if c.type == d.type]
+
+        # A CNAME cannot coexist with other records at the same host.
+        cname_clash = [c for c in at_host if (c.type == "CNAME") != (d.type == "CNAME")]
+        if cname_clash and not any(matches(d, c) for c in same_type):
+            items.append(PlanItem("conflict", d.type, d.host, cname_clash[0].value, d.value,
+                                  f"A {cname_clash[0].type} record already exists at {d.host}; "
+                                  "choose which one to keep.", purpose=dr.purpose, record=d))
+            continue
+
+        if dr.purpose == "spf":
+            spfs = [c for c in same_type if is_spf(c.value)]
+            if len(spfs) > 1:
+                items.append(PlanItem("conflict", "TXT", d.host, " | ".join(c.value for c in spfs), d.value,
+                                      "Two SPF records exist. A domain may only have one.",
+                                      purpose="spf", record=d))
+                continue
+            if spfs:
+                before = _norm_txt(spfs[0].value)
+                merged = merge_spf(before, extract_includes(d.value))
+                if count_lookups(merged) > MAX_LOOKUPS:
+                    items.append(PlanItem("conflict", "TXT", d.host, before, merged,
+                                          f"Merged SPF would need more than {MAX_LOOKUPS} DNS lookups.",
+                                          purpose="spf"))
+                elif merged != before:
+                    items.append(PlanItem("update", "TXT", d.host, before, merged,
+                                          "Add the platform to your existing SPF record.", purpose="spf",
+                                          record=DnsRecordData("TXT", d.host, merged, d.ttl)))
+                continue
+
+        if any(matches(d, c) for c in same_type):
+            continue  # already correct
+
+        if d.type == "MX":
+            for c in same_type:
+                items.append(PlanItem("delete", "MX", c.host, c.value, None,
+                                      "Old MX record. Incoming mail will move to this platform.",
+                                      destructive=True, purpose="mx", record=c))
+        elif d.type == "TXT":
+            prefix = _txt_prefix(d.value)
+            old = [c for c in same_type if prefix and _txt_prefix(c.value) == prefix]
+            if old:
+                items.append(PlanItem("update", "TXT", d.host, _norm_txt(old[0].value), d.value,
+                                      "Replace the existing value.", purpose=dr.purpose, record=d))
+                continue
+        elif d.type in ("CNAME", "SRV") and same_type:
+            items.append(PlanItem("update", d.type, d.host, same_type[0].value, d.value,
+                                  "Point to this platform.", purpose=dr.purpose, record=d))
+            continue
+
+        items.append(PlanItem("create", d.type, d.host, None, d.value, "Missing record.",
+                              purpose=dr.purpose, record=d))
+    return items
+
+
+def has_blocking_conflicts(items: list[PlanItem]) -> bool:
+    return any(i.action == "conflict" for i in items)

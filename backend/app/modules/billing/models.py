@@ -1,0 +1,46 @@
+import uuid
+from datetime import datetime
+from typing import Any
+
+from sqlalchemy import Boolean, CheckConstraint, DateTime, ForeignKey, Integer, String
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.db.base import Base
+from app.db.mixins import AccountScopedMixin, IdMixin, TimestampMixin
+
+
+class Plan(Base, IdMixin, TimestampMixin):
+    __tablename__ = "plans"
+
+    code: Mapped[str] = mapped_column(String(32), unique=True)
+    name: Mapped[str] = mapped_column(String(64))
+    price_usd_cents: Mapped[int] = mapped_column(Integer, default=0)
+    price_kes_cents: Mapped[int] = mapped_column(Integer, default=0)
+    max_domains: Mapped[int] = mapped_column(Integer)
+    max_mailboxes: Mapped[int] = mapped_column(Integer)
+    max_aliases: Mapped[int] = mapped_column(Integer)
+    storage_mb_per_mailbox: Mapped[int] = mapped_column(Integer)
+    outbound_per_day_per_mailbox: Mapped[int] = mapped_column(Integer)
+    relay_included: Mapped[bool] = mapped_column(Boolean, default=True)
+    features: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    sort_order: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class Subscription(Base, IdMixin, AccountScopedMixin, TimestampMixin):
+    __tablename__ = "subscriptions"
+
+    plan_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("plans.id", ondelete="RESTRICT"))
+    status: Mapped[str] = mapped_column(String(16))
+    period_start: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    period_end: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    cancel_at_period_end: Mapped[bool] = mapped_column(Boolean, default=False)
+    provider: Mapped[str] = mapped_column(String(16), default="manual")
+    provider_customer_ref: Mapped[str | None] = mapped_column(String(120))
+    provider_sub_ref: Mapped[str | None] = mapped_column(String(120))
+
+    __table_args__ = (
+        CheckConstraint("status in ('trialing','active','past_due','canceled')", name="status"),
+        CheckConstraint("provider in ('paystack','mpesa','manual')", name="provider"),
+    )

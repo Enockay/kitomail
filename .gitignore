@@ -1,3 +1,4 @@
+# Mail stack
 .env
 .env.*
 !.env.example
@@ -7,3 +8,26 @@ infra/mailstack/opendkim/keys/
 node_modules/
 dist/
 .DS_Store
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+
+# Node
+frontend/dist/
+
+# Env and secrets
+secrets/
+
+# OS / editors
+.idea/
+.vscode/
+
+
+# Celery beat runtime state
+celerybeat-schedule*

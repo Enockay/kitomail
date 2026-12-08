@@ -1,0 +1,65 @@
+[project]
+name = "kitomail-backend"
+version = "0.1.0"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "fastapi>=0.115,<1",
+  "uvicorn[standard]>=0.30",
+  "gunicorn>=22",
+  "pydantic>=2.8,<3",
+  "pydantic-settings>=2.4,<3",
+  "email-validator>=2.2",
+  "sqlalchemy[asyncio]>=2.0.36,<2.1",
+  "alembic>=1.13",
+  "asyncpg>=0.29",
+  "psycopg[binary]>=3.2",
+  "redis>=5.0",
+  "celery[redis]>=5.4,<6",
+  "argon2-cffi>=23.1",
+  "pyjwt>=2.9",
+  "pyotp>=2.9",
+  "cryptography>=43",
+  "httpx>=0.27",
+  "dnspython>=2.6",
+  "jinja2>=3.1",
+  "segno>=1.6",
+  "structlog>=24.4",
+  "sentry-sdk[fastapi]>=2.14",
+  "prometheus-client>=0.20",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8.3",
+  "pytest-asyncio>=0.24",
+  "respx>=0.21",
+  "ruff>=0.6",
+  "mypy>=1.11",
+]
+
+[build-system]
+requires = ["setuptools>=70"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["app*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S"]
+ignore = ["S101", "UP046"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S105", "S106"]
+
+[tool.mypy]
+python_version = "3.12"
+ignore_missing_imports = true

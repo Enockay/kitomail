@@ -1,0 +1,28 @@
+# Local overrides: hot reload, FakeEngine, Mailpit catches outgoing platform mail.
+services:
+  api:
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+    env_file: .env
+    environment:
+      ENGINE_KIND: fake
+    volumes: ["./backend:/app"]
+    ports: ["8000:8000"]
+
+  worker:
+    command: celery -A app.workers.celery_app worker -Q critical,bulk -c 2 --loglevel=INFO
+    environment:
+      ENGINE_KIND: fake
+    volumes: ["./backend:/app"]
+
+  beat:
+    volumes: ["./backend:/app"]
+
+  db:
+    ports: ["5432:5432"]
+
+  redis:
+    ports: ["6379:6379"]
+
+  mailpit:
+    image: axllent/mailpit:latest
+    ports: ["8025:8025", "1025:1025"]
