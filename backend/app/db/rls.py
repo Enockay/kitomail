@@ -25,7 +25,8 @@ def disable_rls(op, table: str) -> None:
 
 
 # Tables with account_id that get the tenant_isolation policy in migrations.
-TENANT_TABLES = ["subscriptions", "dns_connections", "domains", "dns_records", "dns_change_plans", "dns_checks"]
+TENANT_TABLES = ["subscriptions", "dns_connections", "domains", "dns_records", "dns_change_plans", "dns_checks",
+                 "mailboxes"]
 
 # RLS hides other tenants' domains, but a new domain must be unique platform wide.
 # This function answers only "does the name exist", without exposing any row.

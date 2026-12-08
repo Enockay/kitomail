@@ -7,7 +7,8 @@ import_all_models()
 
 celery = Celery("kito", broker=settings.redis_url, backend=settings.redis_url,
                 include=["app.workers.tasks.outbox", "app.workers.tasks.auth",
-                         "app.workers.tasks.domains", "app.workers.tasks.dns"])
+                         "app.workers.tasks.domains", "app.workers.tasks.dns",
+                         "app.workers.tasks.mailboxes", "app.workers.tasks.reconcile"])
 celery.conf.update(
     task_acks_late=True,
     task_reject_on_worker_lost=True,

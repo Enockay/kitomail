@@ -48,3 +48,13 @@ async def check_limit(session: AsyncSession, account_id: uuid.UUID, resource: st
     if current_count >= limit:
         raise LimitExceeded(f"Your {plan.name} plan allows {limit} {resource}. Upgrade to add more.",
                             {"resource": resource, "limit": limit})
+
+
+async def account_plan(session: AsyncSession, account_id: uuid.UUID) -> Plan:
+    from app.modules.accounts.models import Account
+
+    plan = await session.scalar(select(Plan).join(Account, Account.plan_id == Plan.id)
+                                .where(Account.id == account_id))
+    if plan is None:
+        raise AppError("Your account has no active plan.")
+    return plan

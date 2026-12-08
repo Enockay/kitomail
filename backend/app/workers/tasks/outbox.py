@@ -26,6 +26,11 @@ HANDLERS: dict[str, str] = {
     "dns.plan_applied": "app.workers.tasks.dns.verify_domain",
     "dns.check_requested": "app.workers.tasks.dns.verify_domain",
     "dns.verified": "app.workers.tasks.domains.activate",
+    "mailbox.requested": "app.workers.tasks.mailboxes.provision",
+    "mailbox.password_reset": "app.workers.tasks.mailboxes.set_password",
+    "mailbox.changed": "app.workers.tasks.mailboxes.apply_changes",
+    "mailbox.restored": "app.workers.tasks.mailboxes.apply_changes",
+    "mailbox.deleted": "app.workers.tasks.mailboxes.disable",
 }
 
 MAX_ATTEMPTS = 8
