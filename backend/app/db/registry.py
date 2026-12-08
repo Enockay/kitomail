@@ -10,6 +10,7 @@ MODEL_MODULES = [
     "app.modules.dns.models",
     "app.modules.domains.models",
     "app.modules.mailboxes.models",
+    "app.modules.setup.models",
     "app.modules.audit.models",
     "app.modules.outbox.models",
     "app.modules.admin.models",

@@ -1,22 +1,26 @@
 import type { Config } from "tailwindcss";
 
-// Colours come from CSS variables in src/styles/tokens.css so dark and light switch with one attribute.
+const v = (name: string) => `var(--${name})`;
+
 export default {
   content: ["./index.html", "./src/**/*.{ts,tsx}"],
-  darkMode: ["class", '[data-theme="dark"]'],
   theme: {
     extend: {
       colors: {
-        bg: "var(--bg)",
-        surface: "var(--surface)",
-        border: "var(--border)",
-        text: "var(--text)",
-        muted: "var(--muted)",
-        accent: "var(--accent)",
-        danger: "var(--danger)",
-        warn: "var(--warn)",
+        bg: v("bg"), surface: v("surface"), border: v("border"), "border-strong": v("border-strong"),
+        text: v("text"), muted: v("muted"),
+        navy: v("navy"), "navy-muted": v("navy-muted"), "navy-text": v("navy-text"),
+        primary: v("primary"), "primary-ink": v("primary-ink"), "primary-soft": v("primary-soft"),
+        ok: v("ok"), "ok-soft": v("ok-soft"),
+        danger: v("danger"), "danger-soft": v("danger-soft"), "danger-border": v("danger-border"),
+        warn: v("warn"), "warn-strong": v("warn-strong"), "warn-soft": v("warn-soft"),
+        neutral: v("neutral"), "neutral-soft": v("neutral-soft"),
+        accent: v("primary"),
       },
-      fontFamily: { mono: ["ui-monospace", "SFMono-Regular", "Menlo", "monospace"] },
+      fontFamily: {
+        sans: ["Manrope", "system-ui", "sans-serif"],
+        mono: ["'IBM Plex Mono'", "ui-monospace", "monospace"],
+      },
     },
   },
   plugins: [],

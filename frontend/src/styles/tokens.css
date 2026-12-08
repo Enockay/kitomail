@@ -1,23 +1,27 @@
-/* Design tokens (section 18.6). Dark is the default; light switches with data-theme="light". */
-:root,
-[data-theme="dark"] {
-  --bg: #0f1412;
-  --surface: #161d1a;
-  --border: #26302c;
-  --text: #e6ece9;
-  --muted: #8b9a94;
-  --accent: #2fa36b;
-  --danger: #e5484d;
-  --warn: #f5a524;
-}
-
-[data-theme="light"] {
-  --bg: #f7f9f8;
-  --surface: #ffffff;
-  --border: #dfe5e2;
-  --text: #16201c;
-  --muted: #5d6b65;
-  --accent: #1f7a4d;
-  --danger: #c62a2f;
-  --warn: #b26b00;
+/* Design tokens from the KitoMail screens canvas. */
+:root {
+  --bg: #F3F5F9;          /* page */
+  --surface: #FFFFFF;     /* cards */
+  --border: #E4E8F0;
+  --border-strong: #D5DCE8;
+  --text: #0E1A2B;
+  --muted: #5A6A82;
+  --navy: #0E1A2B;        /* sidebar */
+  --navy-muted: #8D9CB4;
+  --navy-text: #A9B6CB;
+  --primary: #3556E8;
+  --primary-ink: #2B47C7;
+  --primary-soft: #E8EDFF;
+  --ok: #0B7A53;
+  --ok-soft: #E3F6EE;
+  --danger: #B3261E;
+  --danger-strong: #C0313B;
+  --danger-soft: #FDE7E6;
+  --danger-border: #F4B9B6;
+  --warn: #8A5A00;
+  --warn-strong: #C98A00;
+  --warn-soft: #FFF2D6;
+  --neutral: #4A5A72;
+  --neutral-soft: #EDF0F5;
+  --accent: var(--primary);
 }

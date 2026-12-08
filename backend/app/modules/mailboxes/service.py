@@ -163,3 +163,11 @@ async def restore(db: AsyncSession, account_id: uuid.UUID, mailbox_id: uuid.UUID
     await publish(db, events.MAILBOX_RESTORED, "mailbox", mb.id, {"mailbox_id": str(mb.id)})
     await record(db, actor, "mailbox.restore", "mailbox", mb.id)
     return mb
+
+
+async def usage_totals(db: AsyncSession, account_id: uuid.UUID) -> dict[str, int]:
+    row = (await db.execute(select(
+        func.count(), func.coalesce(func.sum(Mailbox.used_mb), 0), func.coalesce(func.sum(Mailbox.quota_mb), 0),
+        func.count().filter(Mailbox.used_mb >= Mailbox.quota_mb * 0.8),
+    ).where(Mailbox.account_id == account_id, Mailbox.deleted_at.is_(None)))).one()
+    return {"count": row[0], "used_mb": int(row[1]), "quota_mb": int(row[2]), "near_quota": row[3]}

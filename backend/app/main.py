@@ -2,6 +2,7 @@
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from sqlalchemy import text
 
 from app.config import settings
@@ -27,16 +28,28 @@ def create_app() -> FastAPI:
     install_handlers(app)
 
     @app.get("/health", tags=["ops"])
+    @app.get("/api/v1/health", tags=["ops"])
     async def health() -> dict[str, str]:
         return {"status": "ok"}
 
     @app.get("/ready", tags=["ops"])
-    async def ready() -> dict[str, str]:
-        async with async_engine.connect() as conn:
-            await conn.execute(text("select 1"))
+    @app.get("/api/v1/ready", tags=["ops"])
+    async def ready() -> JSONResponse:
         from app.core.rate_limit import get_redis
-        await get_redis().ping()
-        return {"status": "ready"}
+        checks: dict[str, str] = {}
+        try:
+            async with async_engine.connect() as conn:
+                await conn.execute(text("select 1"))
+            checks["database"] = "ok"
+        except Exception:  # noqa: BLE001 - report, do not crash
+            checks["database"] = "down"
+        try:
+            await get_redis().ping()
+            checks["redis"] = "ok"
+        except Exception:  # noqa: BLE001
+            checks["redis"] = "down"
+        ok = all(v == "ok" for v in checks.values())
+        return JSONResponse({"status": "ready" if ok else "not_ready", **checks}, status_code=200 if ok else 503)
 
     from app.modules.auth.router import router as auth_router
     from app.modules.dns.router import router as dns_router
@@ -46,6 +59,14 @@ def create_app() -> FastAPI:
     app.include_router(dns_router, prefix="/api/v1")
     from app.modules.mailboxes.router import router as mailboxes_router
     app.include_router(mailboxes_router, prefix="/api/v1")
+    from app.modules.setup.router import public_router as setup_public_router
+    from app.modules.setup.router import router as setup_router
+    app.include_router(setup_router, prefix="/api/v1")
+    app.include_router(setup_public_router)
+    from app.api.overview import router as overview_router
+    from app.modules.audit.router import router as audit_router
+    app.include_router(overview_router, prefix="/api/v1")
+    app.include_router(audit_router, prefix="/api/v1")
 
     return app
 

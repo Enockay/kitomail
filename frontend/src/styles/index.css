@@ -1,13 +1,31 @@
+@import "@fontsource/manrope/400.css";
+@import "@fontsource/manrope/500.css";
+@import "@fontsource/manrope/600.css";
+@import "@fontsource/manrope/700.css";
+@import "@fontsource/manrope/800.css";
+@import "@fontsource/ibm-plex-mono/400.css";
+@import "@fontsource/ibm-plex-mono/500.css";
 @import "./tokens.css";
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 body {
-  @apply bg-bg text-text antialiased;
+  @apply bg-bg font-sans text-text antialiased;
+  line-height: 1.5;
 }
 
 :focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--primary);
   outline-offset: 2px;
+}
+
+@layer components {
+  .card { @apply rounded-[14px] border border-border bg-surface px-[22px] py-5; }
+  .h2 { @apply m-0 text-[17px] font-extrabold; }
+  .data-table { @apply w-full border-collapse text-[14.5px]; }
+  .data-table th { @apply py-2.5 text-left text-[13px] font-semibold text-muted; }
+  .data-table tbody tr { @apply border-t border-border; }
+  .data-table tbody tr:hover { background: #F8FAFD; }
+  .input { @apply w-full rounded-[10px] border border-border-strong bg-surface px-3.5 py-3 text-[14.5px] text-text outline-none focus:border-primary; }
 }
