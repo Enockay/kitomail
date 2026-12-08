@@ -9,6 +9,7 @@ import { InlineAlert } from "@/components/feedback/InlineAlert";
 import { AuthLayout } from "@/components/layout/AuthLayout";
 import { Button } from "@/components/ui/Button";
 import { Field } from "@/components/ui/Field";
+import { PasswordField } from "@/components/ui/PasswordField";
 import { email } from "@/lib/zod-schemas";
 import { useSignIn } from "@/lib/useSignIn";
 
@@ -21,16 +22,19 @@ export function LoginPage() {
   const login = useMutation({ mutationFn: authApi.login, onSuccess: signIn });
 
   return (
-    <AuthLayout title="Sign in" footer={<>New here? <Link className="font-bold text-primary no-underline" to="/register">Create an account</Link></>}>
-      <form className="space-y-4" onSubmit={handleSubmit((v) => login.mutate(v))} noValidate>
+    <AuthLayout title="Welcome back" subtitle="Sign in to manage your domains and mailboxes."
+      footer={<>New to KitoMail? <Link className="font-bold text-primary no-underline" to="/register">Start a free trial</Link></>}>
+      <form className="flex flex-col gap-[18px]" onSubmit={handleSubmit((v) => login.mutate(v))} noValidate>
         {login.isError && <InlineAlert>{errorMessage(login.error)}</InlineAlert>}
         <Field label="Email" type="email" autoComplete="email" {...register("email")} error={errors.email?.message} />
-        <Field label="Password" type="password" autoComplete="current-password" {...register("password")}
-          error={errors.password?.message} />
-        <Button type="submit" className="w-full" loading={login.isPending}>Sign in</Button>
-        <Link to="/forgot-password" className="block text-center text-[14.5px] font-semibold text-primary no-underline">
-          Forgot your password?
-        </Link>
+        <div>
+          <PasswordField label="Password" autoComplete="current-password" {...register("password")}
+            error={errors.password?.message} />
+          <Link to="/forgot-password" className="mt-2 inline-block text-[13.5px] font-bold text-primary no-underline">
+            Forgot your password?
+          </Link>
+        </div>
+        <Button type="submit" className="w-full !min-h-[50px] !text-[15.5px]" loading={login.isPending}>Sign in</Button>
       </form>
     </AuthLayout>
   );

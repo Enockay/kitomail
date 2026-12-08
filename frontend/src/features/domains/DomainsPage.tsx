@@ -10,6 +10,7 @@ import { StatusChip, Tag } from "@/components/feedback/StatusChip";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { ButtonLink } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { MobileItem, MobileList } from "@/components/ui/MobileList";
 import { formatDate, timeAgo } from "@/lib/format";
 
 const TRANSIENT = ["pending", "awaiting_dns", "verifying"];
@@ -52,7 +53,24 @@ export function DomainsPage() {
             ))}
           </div>
 
-          <section className="card overflow-x-auto !pb-3 !pt-1.5">
+          <section className="card !pb-3 !pt-1.5">
+            <MobileList>
+              {rows.map((d) => (
+                <MobileItem key={d.id}>
+                  <div className="flex items-center justify-between gap-2">
+                    <Link to={`/domains/${d.id}`} className="min-w-0 break-all font-mono text-sm font-medium text-text no-underline">{d.name}</Link>
+                    <StatusChip status={d.status === "active" ? d.health : d.status} />
+                  </div>
+                  <div className="flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-muted">
+                    <span>{d.dns_mode === "auto" ? `${connLabel(d.dns_connection_id) ?? "Provider"}, automatic` : "Manual DNS"}</span>
+                    <span>Relay {d.relay_enabled ? "on" : "off"}</span>
+                    <span>{(boxes.data ?? []).filter((m) => m.domain_id === d.id).length} mailboxes</span>
+                    <span>Checked {d.last_dns_check_at ? timeAgo(d.last_dns_check_at).toLowerCase() : "not yet"}</span>
+                  </div>
+                </MobileItem>
+              ))}
+            </MobileList>
+            <div className="hidden overflow-x-auto sm:block">
             <table className="data-table min-w-[780px]">
               <thead><tr><th className="!pb-2.5 !pt-3.5">Domain</th><th>Status</th><th>DNS</th><th>Outbound relay</th><th>Last check</th><th className="!text-right">Mailboxes</th></tr></thead>
               <tbody>
@@ -68,6 +86,7 @@ export function DomainsPage() {
                 ))}
               </tbody>
             </table>
+            </div>
           </section>
         </>
       )}

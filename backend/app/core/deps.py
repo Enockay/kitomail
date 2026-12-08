@@ -16,7 +16,9 @@ from app.modules.accounts.models import Membership
 from app.modules.audit.service import Actor
 from app.modules.auth.models import User
 
-DB = Annotated[AsyncSession, Depends(get_db)]
+# scope="function": the transaction commits when the endpoint returns, before the response is sent.
+# With the default scope the commit ran after the response, so a client could act on data not yet saved.
+DB = Annotated[AsyncSession, Depends(get_db, scope="function")]
 
 
 async def current_user(request: Request, db: DB,

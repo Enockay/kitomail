@@ -96,7 +96,7 @@ export function DomainDetailPage() {
       {!draftPlan && recs.length > 0 && (
         <div className="flex flex-wrap items-start gap-4">
           {live && (
-            <section className="card flex min-w-[240px] flex-[0_1_260px] flex-col items-center gap-3">
+            <section className="card flex w-full flex-col items-center gap-3 sm:w-auto sm:min-w-[240px] sm:flex-[0_1_260px]">
               <Ring size={132} value={okCount} total={recs.length} caption="records OK"
                 color={okCount === recs.length ? "var(--ok)" : "var(--warn-strong)"} label={`${okCount} of ${recs.length} DNS records correct`} />
               <div className="text-center text-sm text-muted">

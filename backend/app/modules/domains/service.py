@@ -1,7 +1,8 @@
 import secrets
 import uuid
 
-from sqlalchemy import func, select
+from sqlalchemy import cast, func, select
+from sqlalchemy.dialects.postgresql import CITEXT
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
@@ -29,7 +30,7 @@ async def add_domain(db: AsyncSession, account_id: uuid.UUID, user: User, data: 
     await billing.check_limit(db, account_id, "domains", count or 0)
 
     # Global uniqueness check needs to see other tenants, so it only asks whether the name exists.
-    if await db.scalar(select(func.platform_domain_exists(name))):
+    if await db.scalar(select(func.platform_domain_exists(cast(name, CITEXT)))):
         raise Conflict("This domain is already on the platform. If you own it, contact support.")
 
     if data.dns_connection_id:

@@ -5,6 +5,7 @@ import { domainsApi, type Plan } from "@/api/domains";
 import { InlineAlert } from "@/components/feedback/InlineAlert";
 import { TONE_CLASSES, type Tone } from "@/components/feedback/StatusChip";
 import { Button } from "@/components/ui/Button";
+import { MobileItem, MobileList } from "@/components/ui/MobileList";
 
 type Item = { action: string; type: string; host: string; before: string | null; after: string | null;
   reason: string; destructive: boolean };
@@ -35,7 +36,23 @@ export function ChangePlanReview({ domainId, domainName, plan, providerName }:
           <div className="mb-2.5 text-[14.5px] text-muted">
             Nothing is written to {providerName} until you press Apply. Records for your website are left alone.
           </div>
-          <div className="overflow-x-auto">
+          <MobileList>
+            {items.map((it, i) => {
+              const [tone, label] = ACTION[it.action] ?? ["neutral", it.action];
+              return (
+                <MobileItem key={i}>
+                  <div className="flex items-center gap-2">
+                    <span className={`inline-block rounded-full px-[11px] py-0.5 text-[12.5px] font-extrabold ${TONE_CLASSES[tone]}`}>{label}</span>
+                    <span className="font-mono text-[13px] font-medium">{it.type} {it.host}</span>
+                  </div>
+                  <div className="text-[13.5px] text-muted">{it.reason}</div>
+                  {it.action === "update" && it.before && <div className="break-all font-mono text-[12.5px] text-muted line-through">{it.before}</div>}
+                  <div className={`break-all font-mono text-[12.5px] ${it.action === "delete" ? "text-muted" : ""}`}>{it.action === "delete" ? it.before : it.after}</div>
+                </MobileItem>
+              );
+            })}
+          </MobileList>
+          <div className="hidden overflow-x-auto sm:block">
             <table className="data-table min-w-[640px] !text-sm">
               <thead><tr><th>Change</th><th>Record</th><th>Value</th></tr></thead>
               <tbody>
@@ -83,7 +100,7 @@ export function ChangePlanReview({ domainId, domainName, plan, providerName }:
         )}
       </div>
 
-      <aside className="card flex min-w-0 max-w-[360px] flex-[1_1_280px] flex-col gap-3.5">
+      <aside className="card flex w-full min-w-0 flex-col gap-3.5 lg:max-w-[360px] lg:flex-[1_1_280px]">
         <h2 className="h2">Summary</h2>
         <div className="grid grid-cols-2 gap-2.5">
           {([["create", "To create", "ok"], ["update", "To update", "info"], ["delete", "To delete", "danger"], ["conflict", "Conflicts", "neutral"]] as const)

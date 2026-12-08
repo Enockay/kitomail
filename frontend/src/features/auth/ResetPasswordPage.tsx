@@ -8,7 +8,7 @@ import { errorMessage } from "@/api/client";
 import { InlineAlert } from "@/components/feedback/InlineAlert";
 import { AuthLayout } from "@/components/layout/AuthLayout";
 import { Button } from "@/components/ui/Button";
-import { Field } from "@/components/ui/Field";
+import { PasswordField } from "@/components/ui/PasswordField";
 import { password } from "@/lib/zod-schemas";
 
 const schema = z.object({ password, confirm: z.string() })
@@ -27,14 +27,14 @@ export function ResetPasswordPage() {
           <Link to="/login" className="block text-center text-[14.5px] font-bold text-primary no-underline">Sign in</Link>
         </div>
       ) : (
-        <form className="space-y-4" noValidate onSubmit={handleSubmit((v) => reset.mutate(v))}>
+        <form className="flex flex-col gap-[18px]" noValidate onSubmit={handleSubmit((v) => reset.mutate(v))}>
           {!token && <InlineAlert>This link is missing its token. Open the link from the email again.</InlineAlert>}
           {reset.isError && <InlineAlert>{errorMessage(reset.error)}</InlineAlert>}
-          <Field label="New password" type="password" autoComplete="new-password" {...register("password")}
+          <PasswordField label="New password" autoComplete="new-password" {...register("password")}
             error={errors.password?.message} />
-          <Field label="Repeat the password" type="password" autoComplete="new-password" {...register("confirm")}
+          <PasswordField label="Repeat the password" autoComplete="new-password" {...register("confirm")}
             error={errors.confirm?.message} />
-          <Button type="submit" className="w-full" loading={reset.isPending} disabled={!token}>Save password</Button>
+          <Button type="submit" className="w-full !min-h-[50px] !text-[15.5px]" loading={reset.isPending} disabled={!token}>Save password</Button>
         </form>
       )}
     </AuthLayout>

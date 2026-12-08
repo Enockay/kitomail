@@ -1,6 +1,7 @@
 import type { DnsRecord } from "@/api/domains";
 import { StatusChip } from "@/components/feedback/StatusChip";
-import { useCopy } from "@/hooks/useCopy";
+import { CopyButton } from "@/components/ui/CopyField";
+import { MobileItem, MobileList } from "@/components/ui/MobileList";
 
 export const RECORD_LABELS: Record<string, string> = {
   verify: "Ownership check", mx: "Incoming mail (MX)", spf: "Sender policy (SPF)", dkim: "Signature (DKIM)",
@@ -15,19 +16,42 @@ export function expectedValue(r: DnsRecord) {
   return r.value;
 }
 
-function CopyButton({ value, label }: { value: string; label: string }) {
-  const { copied, copy } = useCopy();
-  return (
-    <button type="button" onClick={() => copy(value)} aria-label={`Copy ${label}`}
-      className="min-h-[32px] rounded-md bg-primary-soft px-2.5 text-[12.5px] font-bold text-primary-ink">{copied ? "Copied" : "Copy"}</button>
-  );
-}
-
 /** Automatic mode shows what DNS returned. Manual mode adds what to type, with copy buttons. */
 export function DnsHealthTable({ records, manual }: { records: DnsRecord[]; manual: boolean }) {
   const sorted = [...records].sort((a, b) => ORDER.indexOf(a.purpose) - ORDER.indexOf(b.purpose));
   return (
-    <div className="overflow-x-auto">
+    <>
+    <MobileList>
+      {sorted.map((r) => {
+        const bad = r.observed_status !== "ok" && r.observed_status !== "unknown";
+        return (
+          <MobileItem key={r.id}>
+            <div className="flex items-start justify-between gap-2">
+              <div className="text-[14.5px] font-bold">{RECORD_LABELS[r.purpose] ?? r.purpose}</div>
+              <StatusChip status={r.observed_status} dot={false} />
+            </div>
+            <div className="flex items-center justify-between gap-2 rounded-lg bg-bg px-3 py-2">
+              <div className="min-w-0">
+                <div className="text-[12px] font-semibold text-muted">{r.type} host</div>
+                <div className="break-all font-mono text-[13px]">{r.host}</div>
+              </div>
+              {manual && <CopyButton value={r.host} label={`${r.purpose} host`} />}
+            </div>
+            <div className="flex items-center justify-between gap-2 rounded-lg bg-bg px-3 py-2">
+              <div className="min-w-0">
+                <div className="text-[12px] font-semibold text-muted">{manual ? "Value" : "Found in DNS"}</div>
+                <div className={`break-all font-mono text-[13px] ${!manual && bad ? "text-danger" : ""}`}>
+                  {manual ? expectedValue(r) : r.observed_value ?? (r.observed_status === "unknown" ? "Not checked yet" : "Nothing found")}
+                </div>
+              </div>
+              {manual && <CopyButton value={expectedValue(r)} label={`${r.purpose} value`} />}
+            </div>
+            {manual && bad && r.observed_value && <div className="break-all font-mono text-[12.5px] text-danger">Found instead: {r.observed_value}</div>}
+          </MobileItem>
+        );
+      })}
+    </MobileList>
+    <div className="hidden overflow-x-auto sm:block">
       <table className="data-table min-w-[560px] !text-sm">
         <thead><tr><th>Record</th><th>{manual ? "Add this value" : "Found in DNS"}</th><th className="!text-right">Status</th></tr></thead>
         <tbody>
@@ -59,5 +83,6 @@ export function DnsHealthTable({ records, manual }: { records: DnsRecord[]; manu
         </tbody>
       </table>
     </div>
+    </>
   );
 }

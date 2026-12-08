@@ -23,10 +23,10 @@ export function ForgotPasswordPage() {
           If an account exists for that address, a reset link is on its way. It works for 1 hour.
         </InlineAlert>
       ) : (
-        <form className="space-y-4" noValidate onSubmit={handleSubmit((v) => forgot.mutate(v))}>
+        <form className="flex flex-col gap-[18px]" noValidate onSubmit={handleSubmit((v) => forgot.mutate(v))}>
           {forgot.isError && <InlineAlert>{errorMessage(forgot.error)}</InlineAlert>}
           <Field label="Email" type="email" autoComplete="email" {...register("email")} error={errors.email?.message} />
-          <Button type="submit" className="w-full" loading={forgot.isPending}>Send reset link</Button>
+          <Button type="submit" className="w-full !min-h-[50px] !text-[15.5px]" loading={forgot.isPending}>Send reset link</Button>
         </form>
       )}
     </AuthLayout>

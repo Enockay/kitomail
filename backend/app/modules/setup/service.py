@@ -3,7 +3,8 @@
 import uuid
 from datetime import timedelta
 
-from sqlalchemy import func, select
+from sqlalchemy import cast, func, select
+from sqlalchemy.dialects.postgresql import CITEXT
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
@@ -109,4 +110,4 @@ async def record_enrollment(db: AsyncSession, mb: Mailbox, method: str, user_age
 
 
 async def domain_is_active(db: AsyncSession, name: str) -> bool:
-    return bool(await db.scalar(select(func.platform_domain_active(name.lower()))))
+    return bool(await db.scalar(select(func.platform_domain_active(cast(name.lower(), CITEXT)))))

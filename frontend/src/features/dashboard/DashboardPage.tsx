@@ -7,6 +7,7 @@ import { StatusChip } from "@/components/feedback/StatusChip";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { ButtonLink } from "@/components/ui/Button";
 import { Icon, iconForAction } from "@/components/ui/Icon";
+import { MobileItem, MobileList } from "@/components/ui/MobileList";
 import { Ring } from "@/components/ui/Ring";
 import { CheckTags } from "@/features/domains/CheckTags";
 import { useDomainChecks } from "@/features/domains/useDomainChecks";
@@ -79,7 +80,22 @@ export function DashboardPage() {
           {domains.data?.length === 0 ? (
             <p className="text-[14.5px] text-muted">No domains yet.</p>
           ) : (
-            <div className="overflow-x-auto">
+            <>
+            <MobileList>
+              {domains.data?.slice(0, 6).map((d) => (
+                <MobileItem key={d.id}>
+                  <div className="flex items-center justify-between gap-2">
+                    <Link to={`/domains/${d.id}`} className="min-w-0 break-all font-mono text-sm font-medium text-text no-underline">{d.name}</Link>
+                    <StatusChip status={d.status === "active" ? d.health : d.status} />
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <CheckTags checks={checks[d.id]} />
+                    <span className="text-[13px] text-muted">{boxCount(d.id)} mailboxes</span>
+                  </div>
+                </MobileItem>
+              ))}
+            </MobileList>
+            <div className="hidden overflow-x-auto sm:block">
               <table className="data-table min-w-[620px]">
                 <thead><tr><th>Domain</th><th>Status</th><th>Checks</th><th className="!text-right">Mailboxes</th></tr></thead>
                 <tbody>
@@ -94,6 +110,7 @@ export function DashboardPage() {
                 </tbody>
               </table>
             </div>
+            </>
           )}
         </section>
 
