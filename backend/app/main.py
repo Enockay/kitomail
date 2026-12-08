@@ -38,9 +38,12 @@ def create_app() -> FastAPI:
         await get_redis().ping()
         return {"status": "ready"}
 
-    # Module routers are registered here as they are built, e.g.:
-    # from app.modules.auth.router import router as auth_router
-    # app.include_router(auth_router, prefix="/api/v1")
+    from app.modules.auth.router import router as auth_router
+    from app.modules.dns.router import router as dns_router
+    from app.modules.domains.router import router as domains_router
+    app.include_router(auth_router, prefix="/api/v1")
+    app.include_router(domains_router, prefix="/api/v1")
+    app.include_router(dns_router, prefix="/api/v1")
 
     return app
 

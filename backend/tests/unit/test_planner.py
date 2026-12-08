@@ -70,3 +70,14 @@ def test_trailing_dots_and_case_match():
     current = [R(c.type, c.host.upper(), c.value + "." if c.type in ("MX", "CNAME", "SRV") else c.value,
                  c.ttl, c.priority, c.weight, c.port) for c in current]
     assert plan_changes(desired(), current) == []
+
+
+def test_plan_items_roundtrip_through_json():
+    import json
+
+    items = plan_changes(desired(), [R("MX", "@", "old.example.net", priority=5)])
+    stored = json.loads(json.dumps([i.to_json() for i in items]))
+    rebuilt = [R(**i["record"]) for i in stored if i["record"]]
+    assert len(rebuilt) == len(items)
+    delete = next(i for i in stored if i["action"] == "delete")
+    assert R(**delete["record"]) == R("MX", "@", "old.example.net", priority=5)

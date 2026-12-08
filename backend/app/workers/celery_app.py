@@ -6,7 +6,8 @@ from app.db.registry import import_all_models
 import_all_models()
 
 celery = Celery("kito", broker=settings.redis_url, backend=settings.redis_url,
-                include=["app.workers.tasks.outbox"])
+                include=["app.workers.tasks.outbox", "app.workers.tasks.auth",
+                         "app.workers.tasks.domains", "app.workers.tasks.dns"])
 celery.conf.update(
     task_acks_late=True,
     task_reject_on_worker_lost=True,
@@ -20,6 +21,7 @@ celery.conf.update(
         "app.workers.tasks.dns.*": {"queue": "critical"},
         "app.workers.tasks.domains.*": {"queue": "critical"},
         "app.workers.tasks.outbox.*": {"queue": "critical"},
+        "app.workers.tasks.auth.*": {"queue": "critical"},
     },
 )
 

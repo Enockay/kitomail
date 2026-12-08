@@ -15,7 +15,18 @@ from app.modules.outbox.models import OutboxEvent
 from app.workers.celery_app import celery
 
 # topic -> Celery task name. Filled in as modules are built (event catalogue, section 7.3).
-HANDLERS: dict[str, str] = {}
+HANDLERS: dict[str, str] = {
+    "user.registered": "app.workers.tasks.auth.send_verification_email",
+    "user.reset_requested": "app.workers.tasks.auth.send_reset_email",
+    "domain.created": "app.workers.tasks.domains.prepare_engine",
+    "domain.engine_ready": "app.workers.tasks.dns.build_plan",
+    "dns.plan_requested": "app.workers.tasks.dns.build_plan",
+    "dns.connection_test_requested": "app.workers.tasks.dns.test_connection",
+    "dns.plan_approved": "app.workers.tasks.dns.apply_plan",
+    "dns.plan_applied": "app.workers.tasks.dns.verify_domain",
+    "dns.check_requested": "app.workers.tasks.dns.verify_domain",
+    "dns.verified": "app.workers.tasks.domains.activate",
+}
 
 MAX_ATTEMPTS = 8
 

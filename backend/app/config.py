@@ -26,6 +26,14 @@ class Settings(BaseSettings):
     engine_admin_url: str = ""
     engine_admin_secret: str = ""
 
+    # Platform email (welcome, verification, reset). Dev: Mailpit. Prod: the relay's SMTP.
+    smtp_host: str = "mailpit"
+    smtp_port: int = 1025
+    smtp_user: str = ""
+    smtp_pass: str = ""
+    smtp_tls: bool = False          # implicit TLS (465); STARTTLS is used when the server offers it
+    mail_from: str = "KitoMail <no-reply@kitomail.com>"
+
     sentry_dsn: str | None = None
 
     @property
