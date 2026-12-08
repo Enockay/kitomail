@@ -1,0 +1,36 @@
+"""All environment variables in one place (section 9.1)."""
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    env: str = "dev"
+    database_url: str          # postgresql+asyncpg://kito_app:...@db:5432/kito
+    database_url_sync: str     # postgresql+psycopg://kito_worker:...@db:5432/kito
+    database_url_owner: str = ""  # migrations only
+    redis_url: str = "redis://redis:6379/0"
+
+    secret_key: str            # signs JWTs
+    credentials_key: str       # base64 of 32 bytes, encrypts provider credentials
+
+    platform_domain: str = "kitomail.com"
+    mail_hostname: str = "mail.kitomail.com"
+    app_origin: str = "http://localhost:5173"
+
+    access_token_minutes: int = 15
+    refresh_token_days: int = 30
+
+    engine_kind: str = "fake"  # fake | stalwart | mailcow
+    engine_admin_url: str = ""
+    engine_admin_secret: str = ""
+
+    sentry_dsn: str | None = None
+
+    @property
+    def is_prod(self) -> bool:
+        return self.env == "prod"
+
+
+settings = Settings()  # type: ignore[call-arg]

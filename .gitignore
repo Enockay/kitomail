@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+
+# Node
+node_modules/
+frontend/dist/
+
+# Env and secrets
+.env
+.env.*
+!.env.example
+secrets/
+
+# OS / editors
+.DS_Store
+.idea/
+.vscode/
+
+# Blueprint (confidential, keep out of git)
+*.pdf
