@@ -1,0 +1,47 @@
+<?php
+
+/**
+ * KitoMail look for Roundcube: tab icon, phone home-screen icon and a short line under the login form.
+ * Colours are changed in the Dockerfile; logos are set with skin_logo in kitomail.php.
+ */
+class kitomail extends rcube_plugin
+{
+    public $task = '.*';
+
+    public function init()
+    {
+        $this->add_hook('render_page', [$this, 'render_page']);
+        $this->add_hook('template_object_loginform', [$this, 'login_form']);
+        $this->include_stylesheet('kitomail.css');
+    }
+
+    /** People sign in with their full address, so call the field that. */
+    public function login_form($args)
+    {
+        $args['content'] = str_replace('>Username</label>', '>Email address</label>', $args['content']);
+        $args['content'] = str_replace('name="_user"', 'name="_user" type="email" inputmode="email"', $args['content']);
+
+        return $args;
+    }
+
+    public function render_page($args)
+    {
+        $base = $this->urlbase;
+        $head = '<link rel="icon" type="image/svg+xml" href="' . $base . 'icon.svg">'
+            . '<link rel="apple-touch-icon" href="' . $base . 'icon-180.png">'
+            . '<link rel="manifest" href="' . $base . 'manifest.json">'
+            . '<meta name="apple-mobile-web-app-title" content="KitoMail">'
+            . '<meta name="theme-color" content="#0E1A2B">';
+        $args['content'] = preg_replace('/<link rel="shortcut icon"[^>]*>/i', '', $args['content']);
+        $args['content'] = str_replace('</head>', $head . '</head>', $args['content']);
+
+        if ($args['template'] == 'login') {
+            $note = '<p class="kitomail-note">Sign in with your full email address and its password.'
+                . ' Forgot it? Ask whoever manages email for your organisation.</p>';
+            $args['content'] = str_replace('<div id="login-footer"', $note . '<div id="login-footer"', $args['content']);
+            $args['content'] = preg_replace('/(<div id="login-footer"[^>]*>)\s*&nbsp;&bull;&nbsp;\s*/', '$1', $args['content']);
+        }
+
+        return $args;
+    }
+}

@@ -9,7 +9,8 @@ import { InlineAlert } from "@/components/feedback/InlineAlert";
 import { StatusChip } from "@/components/feedback/StatusChip";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Avatar } from "@/components/ui/Avatar";
-import { Button } from "@/components/ui/Button";
+import { Button, ButtonAnchor } from "@/components/ui/Button";
+import { WEBMAIL_URL } from "@/lib/webmail";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { MobileItem, MobileList } from "@/components/ui/MobileList";
 import { Select } from "@/components/ui/Field";
@@ -37,7 +38,10 @@ export function MailboxesPage() {
 
   return (
     <>
-      <PageHeader title="Mailboxes" actions={<Button onClick={openDialog}>Create mailbox</Button>}
+      <PageHeader title="Mailboxes" actions={<>
+          <ButtonAnchor variant="secondary" href={WEBMAIL_URL}>Open webmail</ButtonAnchor>
+          <Button onClick={openDialog}>Create mailbox</Button>
+        </>}
         subtitle={usage && `${usage.mailboxes} of ${usage.plan.max_mailboxes} mailboxes used on your ${usage.plan.name} plan`} />
 
       <div className="flex flex-wrap gap-2.5">

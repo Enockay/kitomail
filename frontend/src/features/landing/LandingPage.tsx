@@ -15,7 +15,7 @@ const NAV = [
   { href: "#faq", label: "Questions" },
 ];
 
-const APPS = ["iPhone Mail", "Android Gmail app", "Outlook", "Apple Mail", "Thunderbird", "Any IMAP app"];
+const APPS = ["KitoMail webmail", "iPhone Mail", "Android Gmail app", "Outlook", "Apple Mail", "Thunderbird", "Any IMAP app"];
 
 const STEPS: { icon: IconName; title: string; body: string }[] = [
   { icon: "globe", title: "Add your domain", body: "Type the domain you already own, like yourbusiness.co.ke. Nothing to install." },
@@ -34,7 +34,7 @@ const FAQ = [
   { q: "Do I need to buy a new domain?", a: "No. Use the domain you already have. If your website is on it, it keeps working: we only add the records email needs." },
   { q: "My domain is not on Spaceship. Can I still use KitoMail?", a: "Yes. We show you each record to add at your provider, with copy buttons, and we check them for you until they are right." },
   { q: "Will my emails land in spam?", a: "Every message is signed with DKIM and covered by SPF and DMARC, the checks Gmail and Outlook look for. We watch those records all day and tell you if one breaks." },
-  { q: "Which apps work?", a: "Any app that speaks IMAP and SMTP: the iPhone and Android mail apps, Gmail, Outlook, Apple Mail and Thunderbird. iPhones get a one-tap setup profile." },
+  { q: "Which apps work?", a: "Every mailbox works in the browser at mail.kitomailer.com, with nothing to install. It also works in any app that speaks IMAP and SMTP: the iPhone and Android mail apps, Gmail, Outlook, Apple Mail and Thunderbird. iPhones get a one-tap setup profile." },
   { q: "What happens after the trial?", a: "You choose the plan that fits your team to keep going. The trial needs no card, so nothing is charged without you choosing a plan." },
 ];
 

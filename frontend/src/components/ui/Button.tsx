@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes } from "react";
+import type { AnchorHTMLAttributes, ButtonHTMLAttributes } from "react";
 import { Link, type LinkProps } from "react-router-dom";
 
 type Variant = "primary" | "secondary" | "danger" | "danger-outline" | "ghost" | "soft";
@@ -27,4 +27,10 @@ export function Button({ variant = "primary", loading, className = "", children,
 
 export function ButtonLink({ variant = "primary", className = "", ...rest }: LinkProps & { variant?: Variant }) {
   return <Link {...rest} className={`${BASE} no-underline ${BUTTON_STYLES[variant]} ${className}`} />;
+}
+
+/** A link to another site, styled as a button; opens in a new tab. */
+export function ButtonAnchor({ variant = "primary", className = "", ...rest }:
+  AnchorHTMLAttributes<HTMLAnchorElement> & { variant?: Variant }) {
+  return <a target="_blank" rel="noreferrer" {...rest} className={`${BASE} no-underline ${BUTTON_STYLES[variant]} ${className}`} />;
 }

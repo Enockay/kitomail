@@ -143,7 +143,7 @@ def reset_password(full_name: str | None, link: str) -> Email:
     )
 
 
-def setup_link(address: str, link: str) -> Email:
+def setup_link(address: str, link: str, webmail: str | None = None) -> Email:
     return Email(
         subject=f"Set up {address} on your phone or computer",
         preheader="Open the link on the device you want to use.",
@@ -155,7 +155,8 @@ def setup_link(address: str, link: str) -> Email:
                "Type the mailbox password when your mail app asks for it."],
         button_text="Set up this mailbox",
         button_url=link,
-        note="The link expires in 7 days. It never contains the password.",
+        note=(f"No app at hand? Read and send mail in any browser at {webmail}, with the address and its password. "
+              if webmail else "") + "The link expires in 7 days. It never contains the password.",
     )
 
 

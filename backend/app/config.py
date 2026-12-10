@@ -18,6 +18,8 @@ class Settings(BaseSettings):
     platform_domain: str = "kitomail.com"
     mail_hostname: str = "mail.kitomail.com"
     app_origin: str = "http://localhost:5173"
+    # Roundcube webmail. Empty means https://<mail_hostname>.
+    webmail_url: str = ""
 
     access_token_minutes: int = 15
     refresh_token_days: int = 30
@@ -43,6 +45,10 @@ class Settings(BaseSettings):
     @property
     def is_prod(self) -> bool:
         return self.env == "prod"
+
+    @property
+    def webmail(self) -> str:
+        return (self.webmail_url or f"https://{self.mail_hostname}").rstrip("/")
 
 
 settings = Settings()  # type: ignore[call-arg]

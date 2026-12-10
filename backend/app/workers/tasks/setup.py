@@ -2,6 +2,7 @@
 
 import uuid
 
+from app.config import settings
 from app.core import secrets_store
 from app.db.session import SyncSessionLocal
 from app.modules.accounts.models import Account
@@ -15,7 +16,7 @@ from app.workers.celery_app import celery
 
 
 def _email_link(to: str, address: str, url: str) -> None:
-    send_template(to, templates.setup_link(address, url))
+    send_template(to, templates.setup_link(address, url, settings.webmail))
 
 
 @celery.task(name="app.workers.tasks.setup.first_link", autoretry_for=(OSError,), retry_backoff=30, max_retries=5)

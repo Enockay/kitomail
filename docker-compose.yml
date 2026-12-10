@@ -8,6 +8,8 @@
 #   DB_PASSWORD
 # TLS: Postfix and Dovecot read /data/kitomail/certs/{fullchain,privkey}.pem on the host,
 # filled by infra/mailstack/server/extract-cert.sh (see docs/tls-certs.md).
+# Webmail: the webmail service (Roundcube) gets the domain https://mail.kitomailer.com in Coolify.
+#   WEBMAIL_DES_KEY (optional) 24 random characters; keeps people signed in across redeploys.
 # DKIM: rspamd signs outgoing mail with /data/kitomail/dkim/<domain>/<selector>.private on the host,
 # written by the platform worker (uid/gid 1000). Back that folder up: losing a key means a new DNS record.
 
@@ -33,7 +35,10 @@ services:
       - postfix-spool:/var/spool/postfix
       - postfix-sockets:/var/spool/postfix/private
       - /data/kitomail/certs:/etc/postfix/certs:ro
-    networks: [default, coolify]
+    networks:
+      default:
+        aliases: [kitomail-postfix]   # webmail sends through 465 here
+      coolify:
     depends_on:
       - rspamd
     restart: unless-stopped
@@ -49,7 +54,10 @@ services:
       - postfix-sockets:/var/spool/postfix/private
       - mail-data:/var/mail/vhosts
       - /data/kitomail/certs:/etc/dovecot/certs:ro
-    networks: [default, coolify]
+    networks:
+      default:
+        aliases: [kitomail-dovecot]   # webmail reads mail over 993 here
+      coolify:
     restart: unless-stopped
 
   rspamd:
@@ -59,7 +67,27 @@ services:
       - /data/kitomail/dkim:/var/lib/rspamd/dkim:ro
     restart: unless-stopped
 
+  # Webmail (Roundcube). In Coolify, give this service the domain https://mail.kitomailer.com (port 80).
+  # It signs in to Dovecot and sends through Postfix inside this stack; only Traefik reaches it from outside.
+  webmail:
+    build: ./infra/mailstack/webmail
+    environment:
+      MAIL_HOSTNAME: ${MAIL_HOSTNAME:-mail.kitomailer.com}
+      ROUNDCUBEMAIL_DB_TYPE: sqlite
+      ROUNDCUBEMAIL_SKIN: elastic
+      ROUNDCUBEMAIL_UPLOAD_MAX_FILESIZE: 25M
+      ROUNDCUBEMAIL_DES_KEY: ${WEBMAIL_DES_KEY:-}
+    volumes:
+      - webmail-db:/var/roundcube/db   # contacts and settings
+    expose: ["80"]
+    networks: [default, coolify]
+    depends_on:
+      - dovecot
+      - postfix
+    restart: unless-stopped
+
 volumes:
+  webmail-db:
   postfix-spool:
   postfix-sockets:
   mail-data:

@@ -41,7 +41,12 @@ Compose resource in Coolify, built from this repository. Mail host: `mail.kitoma
 ## Coolify resource
 
 - Type: Docker Compose, from this GitHub repository, compose file `docker-compose.yml`.
-- No domain is assigned to any service: mail ports (25, 465, 587, 143, 993) are published directly.
+- Mail ports (25, 465, 587, 143, 993) are published directly; those services get no domain.
+- The `webmail` service (Roundcube) gets the domain `https://mail.kitomailer.com` (port 80). Its router
+  (`Host && PathPrefix`) outranks the certificate-only route in `traefik-mail-cert.yaml`, which can stay.
+  Webmail signs in to Dovecot (993) and sends through Postfix (465) inside the stack, checking the
+  certificate against the mail host name. Optional variable `WEBMAIL_DES_KEY` (24 random characters)
+  keeps people signed in across redeploys. Contacts and settings live in the `webmail-db` volume.
 - Environment variables: `DB_HOST` (the KitoMail Postgres container name; the stack joins the
   `coolify` network to reach it), `DB_PASSWORD`, and optionally
   `MAIL_HOSTNAME`, `DB_NAME`, `DB_USER`, `DB_PORT` (defaults are in

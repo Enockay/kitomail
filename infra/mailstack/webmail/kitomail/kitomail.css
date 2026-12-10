@@ -1,0 +1,10 @@
+/* KitoMail touches on top of Elastic; the palette itself is swapped in the Dockerfile. */
+body, input, textarea, select, button, .btn { font-family: Manrope, system-ui, -apple-system, "Segoe UI", sans-serif; }
+
+#layout-content #logo { max-height: 52px; opacity: 1; }
+#login-form #rcmloginsubmit { background: #3556e8; border-color: #3556e8; color: #fff; border-radius: 10px; font-weight: 700; text-transform: none; }
+#login-form #rcmloginsubmit:hover { background: #2b47c7; border-color: #2b47c7; }
+#login-form input.form-control { border-radius: 0 10px 10px 0; }
+.kitomail-note { margin: 1rem 0 0; color: #64708a; font-size: .85rem; text-align: center; line-height: 1.5; }
+
+#layout-menu #logo { max-height: 36px; margin: .4rem auto; }

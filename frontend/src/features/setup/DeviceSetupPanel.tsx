@@ -1,7 +1,9 @@
 import { QRCodeSVG } from "qrcode.react";
 import { useState, type ReactNode } from "react";
 import type { SetupInfo } from "@/api/mailboxes";
+import { ButtonAnchor } from "@/components/ui/Button";
 import { CopyRow } from "@/components/ui/CopyField";
+import { WEBMAIL_HOST, WEBMAIL_URL } from "@/lib/webmail";
 
 type Server = { hostname: string; port: number; security: string };
 export type Settings = { address: string; username: string; incoming: Server; outgoing: Server; outgoing_alternative: Server };
@@ -82,7 +84,29 @@ export function DeviceSetupPanel({ info, qr, onDownloadProfile }:
           {qr}
         </div>
       </div>
+      <WebmailCard address={s.address} />
     </>
+  );
+}
+
+/** Reading mail in the browser: nothing to install, same address and password. */
+export function WebmailCard({ address }: { address?: string }) {
+  return (
+    <div className="mt-6 flex flex-wrap items-center gap-4 rounded-xl border border-border bg-bg p-4">
+      <div className="grid h-11 w-11 flex-none place-items-center rounded-xl bg-primary-soft text-primary-ink" aria-hidden>
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+          <circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z" />
+        </svg>
+      </div>
+      <div className="min-w-0 flex-[1_1_240px] text-sm">
+        <div className="text-[15px] font-extrabold">Or read mail in the browser</div>
+        <div className="text-muted">
+          Nothing to install. Go to <span className="font-mono text-text">{WEBMAIL_HOST}</span> on any computer or phone
+          and sign in with {address ? <span className="break-all font-mono text-text">{address}</span> : "the address"} and its password.
+        </div>
+      </div>
+      <ButtonAnchor variant="secondary" href={WEBMAIL_URL}>Open webmail</ButtonAnchor>
+    </div>
   );
 }
 
