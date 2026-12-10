@@ -6,6 +6,7 @@ Hostname and IP default to MAIL_HOSTNAME and its DNS answer. Running it again up
 """
 
 import argparse
+import ipaddress
 import socket
 
 from sqlalchemy import select
@@ -29,6 +30,10 @@ def main() -> None:
         try:
             ip = socket.gethostbyname(args.hostname)
         except OSError:
+            ip = None
+        # Inside Docker the hostname can resolve to the mail container's private address.
+        if ip and ipaddress.ip_address(ip).is_private:
+            print(f"{args.hostname} resolves to private {ip} here; pass --ip with the public address.")
             ip = None
 
     import_all_models()
