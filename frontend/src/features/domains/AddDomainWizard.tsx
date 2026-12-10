@@ -111,10 +111,12 @@ export function AddDomainWizard() {
               <form className="flex flex-col gap-3.5" noValidate onSubmit={connForm.handleSubmit((v) => createConn.mutate(v))}>
                 {createConn.isError && <InlineAlert>{errorMessage(createConn.error)}</InlineAlert>}
                 {createConn.isSuccess && <InlineAlert tone="info">Connection saved. We are checking it now.</InlineAlert>}
-                <Field label="Name" {...connForm.register("label")} error={connForm.formState.errors.label?.message} />
+                <Field label="Name" placeholder="Main Spaceship account" {...connForm.register("label")} error={connForm.formState.errors.label?.message} />
                 <div className="grid gap-3.5 sm:grid-cols-2">
-                  <Field label="API key" mono autoComplete="off" {...connForm.register("api_key")} error={connForm.formState.errors.api_key?.message} />
-                  <Field label="API secret" type="password" mono autoComplete="off" {...connForm.register("api_secret")}
+                  <Field label="API key" mono autoComplete="off" spellCheck={false} data-1p-ignore data-lpignore="true" data-form-type="other"
+                    placeholder="Paste the API key from Spaceship" {...connForm.register("api_key")} error={connForm.formState.errors.api_key?.message} />
+                  <Field label="API secret" type="password" mono autoComplete="new-password" spellCheck={false} data-1p-ignore data-lpignore="true" data-form-type="other"
+                    placeholder="Paste the API secret" {...connForm.register("api_secret")}
                     error={connForm.formState.errors.api_secret?.message} />
                 </div>
                 <div><Button type="submit" variant="secondary" loading={createConn.isPending}>Save connection</Button></div>
