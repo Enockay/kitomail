@@ -29,6 +29,8 @@ services:
       - "587:587"
       - "465:465"
     volumes:
+      # The whole spool is a volume so mail waiting in the queue survives a redeploy.
+      - postfix-spool:/var/spool/postfix
       - postfix-sockets:/var/spool/postfix/private
       - /data/kitomail/certs:/etc/postfix/certs:ro
     networks: [default, coolify]
@@ -65,6 +67,7 @@ services:
     restart: unless-stopped
 
 volumes:
+  postfix-spool:
   postfix-sockets:
   mail-data:
   dkim-keys:
