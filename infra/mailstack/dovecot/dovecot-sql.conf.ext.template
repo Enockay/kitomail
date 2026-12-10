@@ -3,7 +3,7 @@ connect = host=${DB_HOST} port=${DB_PORT} dbname=${DB_NAME} user=${DB_USER} pass
 default_pass_scheme = SHA512-CRYPT
 
 password_query = \
-    SELECT m.local_part AS user, m.password_hash AS password \
+    SELECT m.local_part || '@' || d.domain_name AS user, m.password_hash AS password \
     FROM mailboxes m JOIN domains d ON m.domain_id = d.id \
     WHERE d.domain_name = '%d' AND m.local_part = '%n' AND m.active = true AND d.active = true
 
