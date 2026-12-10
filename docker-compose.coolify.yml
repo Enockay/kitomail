@@ -74,6 +74,19 @@ services:
       migrate: {condition: service_completed_successfully}
       kitomail-redis: {condition: service_started}
 
+  # Outbound sending limits. Postfix (mail stack) asks it about each recipient of signed-in mail at
+  # kitomail-policy:10040 on the coolify network. If it is down, Postfix lets mail through.
+  policy:
+    <<: *backend
+    command: python -m app.modules.abuse.policy_server
+    networks:
+      default: {}
+      coolify:
+        aliases: [kitomail-policy]
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+      kitomail-redis: {condition: service_started}
+
   kitomail-redis:
     image: redis:7-alpine
     command: redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy noeviction

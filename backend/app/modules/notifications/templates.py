@@ -174,3 +174,21 @@ def dns_review(full_name: str | None, domain: str, changes: list[str], link: str
         note="Records only KitoMail uses are put back automatically. Until this is applied, some mail from "
              f"{domain} may be marked as spam.",
     )
+
+
+def sending_paused(full_name: str | None, address: str, reason: str, link: str) -> Email:
+    return Email(
+        subject=f"We paused sending from {address}",
+        preheader="It sent far more mail than usual. Incoming mail still arrives.",
+        heading="Sending is paused for one mailbox",
+        greeting=first_name(full_name),
+        paragraphs=[f"{address} sent much more mail in the last hour than usual. {reason} That often means "
+                    "someone else has its password, so we paused sending to protect your domain's reputation. "
+                    "Incoming mail still arrives as normal."],
+        steps=["If you did not send this mail, change the mailbox password first.",
+               "Then open the mailbox in KitoMail and press Resume sending."],
+        button_text="Open the mailbox",
+        button_url=link,
+        note="If this was a planned mailing, you can resume at once. Large mailings are better sent through a "
+             "newsletter service.",
+    )

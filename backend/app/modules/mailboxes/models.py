@@ -31,6 +31,9 @@ class Mailbox(Base, IdMixin, AccountScopedMixin, TimestampMixin):
     created_by: Mapped[uuid.UUID | None] = mapped_column()
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     purge_after: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Outbound sending paused by the abuse limits (receiving still works). Cleared by the owner.
+    sending_paused_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    sending_paused_reason: Mapped[str | None] = mapped_column(String(200))
 
     __table_args__ = (
         UniqueConstraint("domain_id", "local_part", name="domain_local"),

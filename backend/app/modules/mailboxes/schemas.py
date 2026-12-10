@@ -38,6 +38,18 @@ class MailboxOut(BaseModel):
     created_at: datetime
     deleted_at: datetime | None
     purge_after: datetime | None
+    sending_paused_at: datetime | None = None
+    sending_paused_reason: str | None = None
+
+
+class SendingOut(BaseModel):
+    """Outbound use right now. Windows are calendar hours and days in UTC."""
+    sent_this_hour: int
+    sent_today: int
+    hourly_limit: int
+    daily_limit: int
+    paused_at: datetime | None
+    paused_reason: str | None
 
 
 class MailboxCreated(MailboxOut):

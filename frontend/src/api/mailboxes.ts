@@ -5,6 +5,7 @@ export type Mailbox = Schema<"MailboxOut">;
 export type MailboxCreated = Schema<"MailboxCreated">;
 export type SetupInfo = Schema<"SetupOut">;
 export type SetupLink = Schema<"LinkOut">;
+export type Sending = Schema<"SendingOut">;
 
 export const mailboxesApi = {
   list: (params: { domain_id?: string; q?: string; include_deleted?: boolean } = {}) =>
@@ -16,6 +17,8 @@ export const mailboxesApi = {
     api.post<Schema<"PasswordOut">>(`/mailboxes/${id}/password`, { password }).then((r) => r.data),
   remove: (id: string) => api.delete<Mailbox>(`/mailboxes/${id}`).then((r) => r.data),
   restore: (id: string) => api.post<Mailbox>(`/mailboxes/${id}/restore`).then((r) => r.data),
+  sending: (id: string) => api.get<Sending>(`/mailboxes/${id}/sending`).then((r) => r.data),
+  resumeSending: (id: string) => api.post<Sending>(`/mailboxes/${id}/sending/resume`).then((r) => r.data),
   setup: (id: string) => api.get<SetupInfo>(`/mailboxes/${id}/setup`).then((r) => r.data),
   links: (id: string) => api.get<SetupLink[]>(`/mailboxes/${id}/setup-links`).then((r) => r.data),
   createLink: (id: string, b: Schema<"LinkIn">) =>

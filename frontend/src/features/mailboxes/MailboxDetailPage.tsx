@@ -31,6 +31,8 @@ export function MailboxDetailPage() {
   const ready = !!mb.data && ["active", "suspended"].includes(mb.data.status);
   const setup = useQuery({ queryKey: ["mailbox", id, "setup"], queryFn: () => mailboxesApi.setup(id), enabled: ready });
   const links = useQuery({ queryKey: ["mailbox", id, "links"], queryFn: () => mailboxesApi.links(id), enabled: ready });
+  const sending = useQuery({ queryKey: ["mailbox", id, "sending"], queryFn: () => mailboxesApi.sending(id), enabled: ready,
+    refetchInterval: 60_000 });
 
   const invalidate = () => { qc.invalidateQueries({ queryKey: ["mailbox", id] }); qc.invalidateQueries({ queryKey: ["mailboxes"] }); };
   const update = useMutation({ mutationFn: (suspended: boolean) => mailboxesApi.update(id, { suspended }), onSuccess: invalidate });
@@ -44,6 +46,8 @@ export function MailboxDetailPage() {
     mutationFn: (email: string | null) => mailboxesApi.createLink(id, { send_to_email: email, expires_days: 7, max_uses: 20 }),
     onSuccess: (l) => { setLinkUrl(l.url); setSendTo(""); qc.invalidateQueries({ queryKey: ["mailbox", id, "links"] }); },
   });
+  const resume = useMutation({ mutationFn: () => mailboxesApi.resumeSending(id),
+    onSuccess: () => { invalidate(); qc.invalidateQueries({ queryKey: ["mailbox", id, "sending"] }); } });
   const revoke = useMutation({ mutationFn: mailboxesApi.revokeLink,
     onSuccess: () => qc.invalidateQueries({ queryKey: ["mailbox", id, "links"] }) });
 
@@ -73,6 +77,14 @@ export function MailboxDetailPage() {
         </div>
       </div>
 
+      {m.sending_paused_at && (
+        <InlineAlert tone="warn" title="Sending is paused"
+          action={<Button variant="secondary" loading={resume.isPending} onClick={() => resume.mutate()}>Resume sending</Button>}>
+          {m.sending_paused_reason} Incoming mail still arrives. If you did not send this mail, set a new password
+          before you resume.
+          {resume.isError && <span className="mt-1 block font-semibold">{errorMessage(resume.error)}</span>}
+        </InlineAlert>
+      )}
       {m.status === "provisioning" && <InlineAlert tone="info" title="Creating the mailbox">This usually takes a few seconds.</InlineAlert>}
       {m.error && <InlineAlert title="Something needs attention">{m.error}</InlineAlert>}
       {m.status === "deleting" && (
@@ -129,6 +141,13 @@ export function MailboxDetailPage() {
           <section className="card min-w-0 flex-[1_1_320px]">
             <h2 className="h2 mb-2">Manage mailbox</h2>
             <KeyValue label="Storage"><span className="font-semibold">{formatMb(m.used_mb)} of {formatMb(m.quota_mb)}</span></KeyValue>
+            {sending.data && (
+              <KeyValue label="Sent today">
+                <span className="font-semibold" title={`Calendar day in UTC. Over ${sending.data.hourly_limit} in one hour pauses sending.`}>
+                  {sending.data.sent_today} of {sending.data.daily_limit} recipients
+                </span>
+              </KeyValue>
+            )}
             <KeyValue label="Password">
               <button type="button" className="font-bold text-primary" onClick={() => { setNewPw(null); setPwOpen(true); }}>Set a new password</button>
             </KeyValue>

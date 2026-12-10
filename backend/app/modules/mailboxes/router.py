@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, Query, Request, status
 from app.core.deps import DB, AccountContext, CurrentAccount, require_role
 
 from . import service
-from .schemas import MailboxCreated, MailboxIn, MailboxOut, MailboxPatch, PasswordIn, PasswordOut
+from .schemas import MailboxCreated, MailboxIn, MailboxOut, MailboxPatch, PasswordIn, PasswordOut, SendingOut
 
 router = APIRouter(tags=["mailboxes"])
 Admin = Annotated[AccountContext, Depends(require_role("owner", "admin"))]
@@ -57,3 +57,15 @@ async def delete_mailbox(mailbox_id: uuid.UUID, request: Request, ctx: Admin, db
 @router.post("/mailboxes/{mailbox_id}/restore", response_model=MailboxOut)
 async def restore_mailbox(mailbox_id: uuid.UUID, request: Request, ctx: Admin, db: DB) -> MailboxOut:
     return _out(await service.restore(db, ctx.account_id, mailbox_id, ctx.actor(request)))
+
+
+@router.get("/mailboxes/{mailbox_id}/sending", response_model=SendingOut)
+async def get_sending(mailbox_id: uuid.UUID, ctx: CurrentAccount, db: DB) -> SendingOut:
+    from app.modules.abuse import service as abuse
+    return await abuse.sending(db, ctx.account_id, mailbox_id)
+
+
+@router.post("/mailboxes/{mailbox_id}/sending/resume", response_model=SendingOut)
+async def resume_sending(mailbox_id: uuid.UUID, request: Request, ctx: Admin, db: DB) -> SendingOut:
+    from app.modules.abuse import service as abuse
+    return await abuse.resume(db, ctx.account_id, mailbox_id, ctx.actor(request))

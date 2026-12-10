@@ -35,6 +35,7 @@ HANDLERS: dict[str, str] = {
     "mailbox.deleted": "app.workers.tasks.mailboxes.disable",
     "mailbox.provisioned": "app.workers.tasks.setup.first_link",
     "setup.link_created": "app.workers.tasks.setup.send_link",
+    "mailbox.sending_paused": "app.workers.tasks.abuse.notify_paused",
 }
 
 MAX_ATTEMPTS = 8

@@ -28,7 +28,15 @@ smtpd_sasl_security_options = noanonymous
 smtpd_sasl_local_domain =
 broken_sasl_auth_clients = yes
 
+# Outbound limits: the platform's policy server checks every recipient of signed-in mail (daily and hourly
+# limits, sending only as your own domain). Mail from outside gets DUNNO at once. If the policy server
+# cannot be reached, Postfix carries on as if it said DUNNO, so a platform redeploy never blocks mail.
+smtpd_policy_service_default_action = DUNNO
+smtpd_policy_service_timeout = 10s
+smtpd_policy_service_try_limit = 1
+
 smtpd_recipient_restrictions =
+    check_policy_service ${POLICY_SERVICE},
     permit_sasl_authenticated,
     permit_mynetworks,
     reject_unauth_destination,

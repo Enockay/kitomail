@@ -81,7 +81,7 @@ export function MailboxesPage() {
                     <span className="block text-[14.5px] font-bold">{m.display_name || m.local_part}</span>
                     <span className="block break-all font-mono text-[12.5px] text-muted">{m.address}</span>
                   </span>
-                  <StatusChip status={m.status} />
+                  {m.sending_paused_at ? <StatusChip tone="warn" label="Sending paused" /> : <StatusChip status={m.status} />}
                 </Link>
                 <div className="flex items-end justify-between gap-3 pl-[50px]">
                   <QuotaBar used={m.used_mb} quota={m.quota_mb} width={120} />
@@ -106,7 +106,7 @@ export function MailboxesPage() {
                       </span>
                     </Link>
                   </td>
-                  <td><StatusChip status={m.status} /></td>
+                  <td>{m.sending_paused_at ? <StatusChip tone="warn" label="Sending paused" /> : <StatusChip status={m.status} />}</td>
                   <td><QuotaBar used={m.used_mb} quota={m.quota_mb} /></td>
                   <td className="text-right text-muted">{timeAgo(m.last_login_at)}</td>
                 </tr>

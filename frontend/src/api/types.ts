@@ -502,6 +502,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/mailboxes/{mailbox_id}/sending": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Sending */
+        get: operations["get_sending_api_v1_mailboxes__mailbox_id__sending_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/mailboxes/{mailbox_id}/sending/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Resume Sending */
+        post: operations["resume_sending_api_v1_mailboxes__mailbox_id__sending_resume_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/mailboxes/{mailbox_id}/setup": {
         parameters: {
             query?: never;
@@ -926,6 +960,10 @@ export interface components {
             deleted_at: string | null;
             /** Purge After */
             purge_after: string | null;
+            /** Sending Paused At */
+            sending_paused_at?: string | null;
+            /** Sending Paused Reason */
+            sending_paused_reason?: string | null;
             /**
              * Generated Password
              * @description Shown once. It cannot be retrieved later.
@@ -992,6 +1030,10 @@ export interface components {
             deleted_at: string | null;
             /** Purge After */
             purge_after: string | null;
+            /** Sending Paused At */
+            sending_paused_at?: string | null;
+            /** Sending Paused Reason */
+            sending_paused_reason?: string | null;
         };
         /** MailboxPatch */
         MailboxPatch: {
@@ -1143,6 +1185,24 @@ export interface components {
             token: string;
             /** Password */
             password: string;
+        };
+        /**
+         * SendingOut
+         * @description Outbound use right now. Windows are calendar hours and days in UTC.
+         */
+        SendingOut: {
+            /** Sent This Hour */
+            sent_this_hour: number;
+            /** Sent Today */
+            sent_today: number;
+            /** Hourly Limit */
+            hourly_limit: number;
+            /** Daily Limit */
+            daily_limit: number;
+            /** Paused At */
+            paused_at: string | null;
+            /** Paused Reason */
+            paused_reason: string | null;
         };
         /** SetupOut */
         SetupOut: {
@@ -2307,6 +2367,74 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MailboxOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_sending_api_v1_mailboxes__mailbox_id__sending_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-account-id"?: string | null;
+                authorization?: string | null;
+            };
+            path: {
+                mailbox_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SendingOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    resume_sending_api_v1_mailboxes__mailbox_id__sending_resume_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-account-id"?: string | null;
+                authorization?: string | null;
+            };
+            path: {
+                mailbox_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SendingOut"];
                 };
             };
             /** @description Validation Error */
