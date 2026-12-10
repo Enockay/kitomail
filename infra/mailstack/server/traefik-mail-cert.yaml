@@ -1,0 +1,11 @@
+# Copy to /data/coolify/proxy/dynamic/ on the server.
+# Makes Coolify's Traefik request and renew a Let's Encrypt certificate for the mail host.
+# The route answers nothing useful over HTTPS; it exists only so the certificate is issued.
+http:
+  routers:
+    kitomail-mail-cert:
+      rule: Host(`mail.kitomailer.com`)
+      entryPoints: [https]
+      service: noop@internal
+      tls:
+        certResolver: letsencrypt

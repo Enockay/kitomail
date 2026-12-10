@@ -1,26 +1,49 @@
-# TLS certificates for the mail stack
+# Deploying the mail stack on Coolify (and its TLS certificate)
 
-Postfix (STARTTLS on 587/465) and Dovecot (IMAPS 993) both read their cert/key from
-`infra/mailstack/certs/fullchain.pem` and `infra/mailstack/certs/privkey.pem`
-(mounted read-only into both containers — see `docker-compose.yml`). That directory
-is gitignored; certs never go into the repo.
+The mail stack (`docker-compose.yml`: Postfix, Dovecot, rspamd, OpenDKIM) runs as a Docker
+Compose resource in Coolify, built from this repository. Mail host: `mail.kitomailer.com`.
 
-Decision: reuse the cert Coolify's Traefik already issues, rather than running a
-second Let's Encrypt client. Steps:
+## One-time server steps (before the first deploy)
 
-1. In Coolify, create a minimal resource (or add a domain to an existing one) for
-   `mail.kynetraai.com` so Traefik requests and renews a Let's Encrypt cert for it via
-   the HTTP-01 challenge it already owns on port 80.
-2. On the server, find where Coolify stores that cert. Typical location is under
-   `/data/coolify/proxy/certs/` or inside the Traefik container's ACME storage
-   (`acme.json`) — check `docker inspect <traefik-container>` for the mounted certs
-   volume, since the exact path varies by Coolify version.
-3. Copy (or symlink) the resulting `fullchain.pem` / `privkey.pem` into
-   `infra/mailstack/certs/` on the server before the mail stack's first deploy.
-4. Let's Encrypt certs renew ~every 60 days. Until this handoff is automated, that
-   copy step needs to be repeated after each Traefik renewal, or the mail containers
-   restarted to pick up an updated volume mount if it's shared directly.
+1. **Database.** Postfix and Dovecot read `domains`, `mailboxes` and `aliases` from their own
+   database, `kitomail_mail`, in the KitoMail Postgres instance. They do not share the platform's
+   database because the platform has tables with the same names. Create it with a read-only role:
 
-Open item: once we know exactly where your Coolify version stores the ACME cert on
-disk, this can become a one-line bind mount straight from Traefik's cert path instead
-of a manual copy — worth revisiting once we can see the server.
+   ```sh
+   # on the server, from a checkout of this repo
+   printf 'DB_NAME=kitomail_mail\nDB_USER=kito_mail_ro\nDB_PASSWORD=%s\n' "$(openssl rand -hex 24)" > /root/kitomail-mail.env
+   chmod 600 /root/kitomail-mail.env
+   sh infra/mailstack/server/setup-db.sh <kitomail-postgres-container> /root/kitomail-mail.env
+   ```
+
+2. **Certificate.** Coolify's Traefik owns ports 80 and 443, so it issues the certificate:
+
+   ```sh
+   cp infra/mailstack/server/traefik-mail-cert.yaml /data/coolify/proxy/dynamic/kitomail-mail-cert.yaml
+   # wait a minute for Let's Encrypt, then copy it where the mail containers read it
+   sh infra/mailstack/server/extract-cert.sh      # writes /data/kitomail/certs/
+   ```
+
+   Renewal: Traefik renews about 30 days before expiry. A daily cron entry copies the new
+   certificate and restarts Postfix and Dovecot when it changed:
+
+   ```
+   15 4 * * * sh /opt/kitomail/extract-cert.sh >> /var/log/kitomail-cert.log 2>&1
+   ```
+
+   (Copy `extract-cert.sh` to `/opt/kitomail/` so the cron entry does not depend on a checkout.)
+
+## Coolify resource
+
+- Type: Docker Compose, from this GitHub repository, compose file `docker-compose.yml`.
+- No domain is assigned to any service: mail ports (25, 465, 587, 143, 993) are published directly.
+- Environment variables: `DB_HOST` (the KitoMail Postgres container name; the stack joins the
+  `coolify` network to reach it), `DB_PASSWORD` (from `/root/kitomail-mail.env`), and optionally
+  `MAIL_HOSTNAME`, `DB_NAME`, `DB_USER`, `DB_PORT`, `DKIM_DOMAIN`, `DKIM_SELECTOR` (defaults are in
+  the compose file).
+
+## After the first deploy
+
+The OpenDKIM container generates the DKIM key on first start and prints the public record in its
+logs. Publish it as `kito1._domainkey.kitomailer.com` TXT. The key lives in the `dkim-keys` volume;
+back that volume up, since losing it means publishing a new key.

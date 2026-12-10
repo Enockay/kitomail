@@ -1,21 +1,37 @@
-# KitoMail — Phase 1 mail stack (Postfix, Dovecot, rspamd, OpenDKIM)
-# Deployed as a Docker Compose resource in Coolify.
-# Postgres is NOT included here — it's the existing shared Coolify Postgres instance
-# (see infra/mailstack/.env for connection details).
+# KitoMail mail stack (Postfix, Dovecot, rspamd, OpenDKIM), deployed as a Docker Compose
+# resource in Coolify. Set these in Coolify's environment variables for the resource:
+#   MAIL_HOSTNAME   mail.kitomailer.com
+#   DB_HOST         KitoMail Postgres container name (it is on the coolify network)
+#   DB_PORT         5432
+#   DB_NAME         kitomail_mail
+#   DB_USER         kito_mail_ro      (read-only role, see infra/mailstack/server/setup-db.sh)
+#   DB_PASSWORD
+#   DKIM_DOMAIN     kitomailer.com
+#   DKIM_SELECTOR   kito1
+# TLS: Postfix and Dovecot read /data/kitomail/certs/{fullchain,privkey}.pem on the host,
+# filled by infra/mailstack/server/extract-cert.sh (see docs/tls-certs.md).
+
+x-db-env: &db-env
+  MAIL_HOSTNAME: ${MAIL_HOSTNAME:-mail.kitomailer.com}
+  DB_HOST: ${DB_HOST}
+  DB_PORT: ${DB_PORT:-5432}
+  DB_NAME: ${DB_NAME:-kitomail_mail}
+  DB_USER: ${DB_USER:-kito_mail_ro}
+  DB_PASSWORD: ${DB_PASSWORD}
 
 services:
   postfix:
     build: ./infra/mailstack/postfix
-    hostname: ${MAIL_HOSTNAME}
-    env_file:
-      - ./infra/mailstack/.env
+    hostname: ${MAIL_HOSTNAME:-mail.kitomailer.com}
+    environment: *db-env
     ports:
       - "25:25"
       - "587:587"
       - "465:465"
     volumes:
       - postfix-sockets:/var/spool/postfix/private
-      - ./infra/mailstack/certs:/etc/postfix/certs:ro
+      - /data/kitomail/certs:/etc/postfix/certs:ro
+    networks: [default, coolify]
     depends_on:
       - rspamd
       - opendkim
@@ -23,16 +39,16 @@ services:
 
   dovecot:
     build: ./infra/mailstack/dovecot
-    hostname: ${MAIL_HOSTNAME}
-    env_file:
-      - ./infra/mailstack/.env
+    hostname: ${MAIL_HOSTNAME:-mail.kitomailer.com}
+    environment: *db-env
     ports:
       - "143:143"
       - "993:993"
     volumes:
       - postfix-sockets:/var/spool/postfix/private
       - mail-data:/var/mail/vhosts
-      - ./infra/mailstack/certs:/etc/dovecot/certs:ro
+      - /data/kitomail/certs:/etc/dovecot/certs:ro
+    networks: [default, coolify]
     restart: unless-stopped
 
   rspamd:
@@ -42,8 +58,8 @@ services:
   opendkim:
     build: ./infra/mailstack/opendkim
     environment:
-      DKIM_DOMAIN: kynetraai.com
-      DKIM_SELECTOR: kito1
+      DKIM_DOMAIN: ${DKIM_DOMAIN:-kitomailer.com}
+      DKIM_SELECTOR: ${DKIM_SELECTOR:-kito1}
     volumes:
       - dkim-keys:/etc/opendkim/keys
     restart: unless-stopped
@@ -52,3 +68,7 @@ volumes:
   postfix-sockets:
   mail-data:
   dkim-keys:
+
+networks:
+  coolify:
+    external: true
