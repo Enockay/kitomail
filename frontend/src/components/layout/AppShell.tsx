@@ -98,23 +98,23 @@ export function AppShell() {
   return (
     <div className="flex min-h-screen flex-col bg-bg md:flex-row">
       {/* Phone header */}
-      <header className="flex items-center justify-between bg-navy px-4 py-3 md:hidden">
+      <header className="sticky top-0 z-30 flex items-center justify-between bg-navy px-4 py-3 md:hidden">
         <Logo small />
         <button type="button" aria-label="Menu" aria-expanded={menuOpen} onClick={() => setMenuOpen((o) => !o)}
           className="grid h-11 w-11 place-items-center rounded-[10px] text-white">
           <Icon name="menu" />
         </button>
       </header>
-      {menuOpen && <div className="bg-navy px-3.5 pb-4 md:hidden">{nav}</div>}
+      {menuOpen && <div className="sticky top-[68px] z-30 bg-navy px-3.5 pb-4 md:hidden">{nav}</div>}
 
-      <aside className="hidden w-[248px] flex-none flex-col gap-1 bg-navy px-3.5 py-[22px] md:flex">
+      <aside className="hidden w-[248px] flex-none flex-col gap-1 overflow-y-auto bg-navy px-3.5 py-[22px] md:sticky md:top-0 md:flex md:h-screen">
         <div className="px-2 pb-[26px] pt-0.5"><Logo /></div>
         {nav}
         <div className="mt-auto"><PlanCard /></div>
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex items-center gap-3.5 border-b border-border bg-surface px-[clamp(18px,3vw,40px)] py-3.5">
+        <header className="sticky top-0 z-20 flex items-center gap-3.5 border-b border-border bg-surface/95 px-[clamp(18px,3vw,40px)] py-3.5 backdrop-blur max-md:top-[68px]">
           <form onSubmit={onSearch} role="search" className="flex min-w-0 flex-[0_1_380px] items-center gap-2.5 rounded-[10px] border border-border bg-bg px-3.5">
             <Icon name="search" size={18} className="text-muted" strokeWidth={1.8} />
             <label className="sr-only" htmlFor="global-search">Search mailboxes</label>
