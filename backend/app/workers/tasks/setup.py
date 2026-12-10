@@ -7,17 +7,15 @@ from app.db.session import SyncSessionLocal
 from app.modules.accounts.models import Account
 from app.modules.auth.models import User
 from app.modules.mailboxes.models import Mailbox
-from app.modules.notifications.email import send_email
+from app.modules.notifications import templates
+from app.modules.notifications.email import send_template
 from app.modules.setup.models import DeviceSetupLink
 from app.modules.setup.service import build_link, link_secret_key, link_url
 from app.workers.celery_app import celery
 
 
 def _email_link(to: str, address: str, url: str) -> None:
-    send_email(to, f"Set up {address} on your phone or computer",
-               f"The mailbox {address} is ready.\n\nOpen this link on the device you want to use; it shows the "
-               f"settings and, on iPhone and Mac, offers a one-tap profile:\n{url}\n\n"
-               "You will type the mailbox password in your mail app. The link expires in 7 days.")
+    send_template(to, templates.setup_link(address, url))
 
 
 @celery.task(name="app.workers.tasks.setup.first_link", autoretry_for=(OSError,), retry_backoff=30, max_retries=5)
