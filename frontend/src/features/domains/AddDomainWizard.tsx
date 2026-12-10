@@ -37,6 +37,8 @@ export function AddDomainWizard() {
   const connForm = useForm<ConnValues>({ resolver: zodResolver(connSchema), defaultValues: { label: "Main Spaceship account" } });
   const connections = useQuery({ queryKey: ["dns-connections"], queryFn: connectionsApi.list, enabled: step === 1 });
   const usable = connections.data?.filter((c) => c.provider === "spaceship") ?? [];
+  const [addingKey, setAddingKey] = useState(false);
+  const showKeyForm = usable.length === 0 || addingKey;
 
   const createConn = useMutation({
     mutationFn: async (v: ConnValues) => {
@@ -44,7 +46,12 @@ export function AddDomainWizard() {
       await connectionsApi.test(c.id, name);
       return c;
     },
-    onSuccess: (c) => { setConnectionId(c.id); qc.invalidateQueries({ queryKey: ["dns-connections"] }); },
+    onSuccess: (c) => {
+      setConnectionId(c.id);
+      setAddingKey(false);
+      connForm.reset({ label: "Main Spaceship account", api_key: "", api_secret: "" });
+      qc.invalidateQueries({ queryKey: ["dns-connections"] });
+    },
   });
   const addDomain = useMutation({
     mutationFn: () => domainsApi.add({ name, dns_connection_id: method === "manual" ? null : connectionId }),
@@ -108,9 +115,15 @@ export function AddDomainWizard() {
                   ))}
                 </fieldset>
               )}
+              {createConn.isSuccess && !showKeyForm && <InlineAlert tone="info">Connection saved and working.</InlineAlert>}
+              {!showKeyForm && (
+                <button type="button" className="mt-1 text-[14px] font-bold text-primary" onClick={() => setAddingKey(true)}>
+                  + Add a different key
+                </button>
+              )}
+              {showKeyForm && (
               <form className="flex flex-col gap-3.5" noValidate onSubmit={connForm.handleSubmit((v) => createConn.mutate(v))}>
                 {createConn.isError && <InlineAlert>{errorMessage(createConn.error)}</InlineAlert>}
-                {createConn.isSuccess && <InlineAlert tone="info">Connection saved. We are checking it now.</InlineAlert>}
                 <Field label="Name" placeholder="Main Spaceship account" {...connForm.register("label")} error={connForm.formState.errors.label?.message} />
                 <div className="grid gap-3.5 sm:grid-cols-2">
                   <Field label="API key" mono autoComplete="off" spellCheck={false} data-1p-ignore data-lpignore="true" data-form-type="other"
@@ -121,6 +134,7 @@ export function AddDomainWizard() {
                 </div>
                 <div><Button type="submit" variant="secondary" loading={createConn.isPending}>Save connection</Button></div>
               </form>
+              )}
             </section>
           )}
 
