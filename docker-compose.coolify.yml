@@ -14,7 +14,8 @@ x-backend: &backend
     DATABASE_URL: ${DATABASE_URL}
     DATABASE_URL_SYNC: ${DATABASE_URL_SYNC}
     DATABASE_URL_OWNER: ${DATABASE_URL_OWNER}
-    REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
+    # Not "redis": on the coolify network that name is Coolify's own Redis.
+    REDIS_URL: redis://kitomail-redis:6379/0
     SECRET_KEY: ${SECRET_KEY}
     CREDENTIALS_KEY: ${CREDENTIALS_KEY}
     PLATFORM_DOMAIN: ${PLATFORM_DOMAIN:-kitomailer.com}
@@ -49,7 +50,7 @@ services:
       --forwarded-allow-ips="*" --access-logfile -
     depends_on:
       migrate: {condition: service_completed_successfully}
-      redis: {condition: service_started}
+      kitomail-redis: {condition: service_started}
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
       interval: 15s
@@ -64,16 +65,16 @@ services:
       - /data/kitomail/dkim:/dkim
     depends_on:
       migrate: {condition: service_completed_successfully}
-      redis: {condition: service_started}
+      kitomail-redis: {condition: service_started}
 
   beat:
     <<: *backend
     command: celery -A app.workers.celery_app beat --loglevel=INFO --schedule /tmp/celerybeat-schedule
     depends_on:
       migrate: {condition: service_completed_successfully}
-      redis: {condition: service_started}
+      kitomail-redis: {condition: service_started}
 
-  redis:
+  kitomail-redis:
     image: redis:7-alpine
     command: redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy noeviction
     volumes: [redis-data:/data]
