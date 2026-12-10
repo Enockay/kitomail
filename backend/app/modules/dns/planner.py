@@ -3,8 +3,9 @@
 Nothing is written until the plan is approved. Unrelated records are never touched.
 """
 
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 
+from .dmarc import is_dmarc, merge_dmarc
 from .providers.base import DnsRecordData
 from .records import DesiredRecord
 from .spf import MAX_LOOKUPS, count_lookups, extract_includes, is_spf, merge_spf
@@ -24,6 +25,9 @@ class PlanItem:
     destructive: bool = False
     purpose: str | None = None
     record: DnsRecordData | None = None   # full desired record for create/update
+    # Records an update replaces. Providers keep several TXT values at one name, so writing the new
+    # value is not enough: apply removes these once the new record is in place.
+    replaces: list[DnsRecordData] = field(default_factory=list)
 
     def to_json(self) -> dict:
         d = asdict(self)
@@ -90,7 +94,21 @@ def plan_changes(desired: list[DesiredRecord], current: list[DnsRecordData]) -> 
                 elif merged != before:
                     items.append(PlanItem("update", "TXT", d.host, before, merged,
                                           "Add the platform to your existing SPF record.", purpose="spf",
-                                          record=DnsRecordData("TXT", d.host, merged, d.ttl)))
+                                          record=DnsRecordData("TXT", d.host, merged, d.ttl), replaces=spfs))
+                continue
+
+        if dr.purpose == "dmarc":
+            dmarcs = [c for c in same_type if is_dmarc(c.value)]
+            if dmarcs:
+                values = [_norm_txt(c.value) for c in dmarcs]
+                merged = merge_dmarc(values, d.value)
+                if len(dmarcs) > 1 or merged != values[0]:
+                    reason = ("Several DMARC records exist; a domain may only have one. They are merged into one."
+                              if len(dmarcs) > 1 else
+                              "Keep your DMARC policy and also send reports to this platform.")
+                    items.append(PlanItem("update", "TXT", d.host, " | ".join(values), merged, reason,
+                                          purpose="dmarc", record=DnsRecordData("TXT", d.host, merged, d.ttl),
+                                          replaces=dmarcs))
                 continue
 
         if any(matches(d, c) for c in same_type):
@@ -106,11 +124,11 @@ def plan_changes(desired: list[DesiredRecord], current: list[DnsRecordData]) -> 
             old = [c for c in same_type if prefix and _txt_prefix(c.value) == prefix]
             if old:
                 items.append(PlanItem("update", "TXT", d.host, _norm_txt(old[0].value), d.value,
-                                      "Replace the existing value.", purpose=dr.purpose, record=d))
+                                      "Replace the existing value.", purpose=dr.purpose, record=d, replaces=old))
                 continue
         elif d.type in ("CNAME", "SRV") and same_type:
             items.append(PlanItem("update", d.type, d.host, same_type[0].value, d.value,
-                                  "Point to this platform.", purpose=dr.purpose, record=d))
+                                  "Point to this platform.", purpose=dr.purpose, record=d, replaces=same_type))
             continue
 
         items.append(PlanItem("create", d.type, d.host, None, d.value, "Missing record.",

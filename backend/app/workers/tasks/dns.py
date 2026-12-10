@@ -133,17 +133,26 @@ def apply_plan(self, payload: dict) -> None:
 
         upserts = [DnsRecordData(**i["record"]) for i in items if i["action"] in ("create", "update")]
         deletes = [DnsRecordData(**i["record"]) for i in items if i["action"] == "delete"]
+        # Old values an update replaces. A CNAME cannot sit next to its replacement, so it goes first;
+        # anything else is removed after the new value is written, so the name is never left empty.
+        replaced = [DnsRecordData(**r) for i in items if i["action"] == "update" for r in i.get("replaces") or []]
+        new_values = {(r.type, r.host, r.value) for r in upserts}
+        replaced = [r for r in replaced if (r.type, r.host, r.value) not in new_values]
+        before = deletes + [r for r in replaced if r.type == "CNAME"]
+        after = [r for r in replaced if r.type != "CNAME"]
         try:
-            if deletes:
-                provider.delete_records(name, deletes)
+            if before:
+                provider.delete_records(name, before)
             if upserts:
                 provider.upsert_records(name, upserts)
+            if after:
+                provider.delete_records(name, after)
         except ProviderTransientError:
             raise
         except (ProviderError, NotImplementedError) as exc:
             _finish(plan_id, "failed", {"error": str(exc)[:500]})
             return
-        _finish(plan_id, "applied", {"deleted": len(deletes), "upserted": len(upserts)})
+        _finish(plan_id, "applied", {"deleted": len(before) + len(after), "upserted": len(upserts)})
 
 
 def _finish(plan_id: uuid.UUID, status: str, result: dict[str, Any]) -> None:
