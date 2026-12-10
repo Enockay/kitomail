@@ -12,7 +12,35 @@ class kitomail extends rcube_plugin
     {
         $this->add_hook('render_page', [$this, 'render_page']);
         $this->add_hook('template_object_loginform', [$this, 'login_form']);
+        $this->add_hook('authenticate', [$this, 'authenticate']);
         $this->include_stylesheet('kitomail.css');
+    }
+
+    /** Webmail providers people often type here by mistake (phones auto-fill them). */
+    private const PROVIDERS = [
+        'gmail.com' => 'Gmail', 'googlemail.com' => 'Gmail', 'yahoo.com' => 'Yahoo', 'ymail.com' => 'Yahoo',
+        'outlook.com' => 'Outlook', 'hotmail.com' => 'Outlook', 'live.com' => 'Outlook', 'msn.com' => 'Outlook',
+        'icloud.com' => 'iCloud', 'me.com' => 'iCloud', 'aol.com' => 'AOL', 'proton.me' => 'Proton',
+        'protonmail.com' => 'Proton',
+    ];
+
+    /** Explain the two common mistakes instead of a bare "Login failed". */
+    public function authenticate($args)
+    {
+        $user = strtolower(trim($args['user']));
+        if ($user === '') {
+            return $args;
+        }
+        if (strpos($user, '@') === false) {
+            $args['abort'] = true;
+            $args['error'] = 'Type the full email address, like you@yourcompany.com.';
+        } elseif (isset(self::PROVIDERS[substr(strrchr($user, '@'), 1)])) {
+            $name = self::PROVIDERS[substr(strrchr($user, '@'), 1)];
+            $args['abort'] = true;
+            $args['error'] = "That is a $name address. Sign in here with your KitoMail address, like you@yourcompany.com, and its own password.";
+        }
+
+        return $args;
     }
 
     /** People sign in with their full address, so call the field that. */

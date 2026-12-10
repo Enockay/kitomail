@@ -1,0 +1,28 @@
+# /etc/fail2ban/jail.d/kitomail.local
+[DEFAULT]
+bantime = 1h
+bantime.increment = true
+bantime.maxtime = 1w
+findtime = 10m
+maxretry = 5
+
+[sshd]
+enabled = true
+backend = systemd
+
+# Postfix and Dovecot log to Docker; their ports are Docker-published, so bans go in DOCKER-USER.
+[kitomail-dovecot]
+enabled = true
+filter = kitomail-dovecot
+logpath = /var/lib/docker/containers/*/*-json.log
+backend = polling
+banaction = iptables-allports[chain="DOCKER-USER"]
+maxretry = 8
+
+[kitomail-postfix]
+enabled = true
+filter = kitomail-postfix
+logpath = /var/lib/docker/containers/*/*-json.log
+backend = polling
+banaction = iptables-allports[chain="DOCKER-USER"]
+maxretry = 8

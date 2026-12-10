@@ -1,0 +1,12 @@
+[Unit]
+Description=KitoMail firewall rules in Docker's DOCKER-USER chain
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh /opt/kitomail/firewall.sh
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target
