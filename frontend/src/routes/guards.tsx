@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { Navigate, useLocation } from "react-router-dom";
 import { authApi } from "@/api/auth";
+import { LandingPage } from "@/features/landing/LandingPage";
 import { useAuth } from "@/store/auth";
 
 /** The access token lives in memory, so a page reload restores it from the refresh cookie first. */
@@ -37,6 +38,8 @@ export function RequireAuth({ children }: { children: ReactNode }) {
     return <div className="flex min-h-screen items-center justify-center text-muted">Loading…</div>;
   }
   if (me.isError) {
+    // Visitors who are not signed in see the landing page at the root, and sign in for anything deeper.
+    if (loc.pathname === "/") return <LandingPage />;
     return <Navigate to={`/login?next=${encodeURIComponent(loc.pathname + loc.search)}`} replace />;
   }
   return <>{children}</>;

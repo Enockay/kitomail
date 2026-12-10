@@ -43,7 +43,7 @@ export function RegisterPage() {
         </div>
         <Field label="Work email" type="email" autoComplete="email" placeholder="you@yourbusiness.co.ke"
           {...register("email")} error={errors.email?.message} />
-        <PasswordField label="Password" autoComplete="new-password" {...register("password")}
+        <PasswordField label="Password" autoComplete="new-password" placeholder="Create a strong password" {...register("password")}
           error={errors.password?.message} hint="At least 10 characters, with letters and numbers." />
         <Select label="Country" {...register("country")}>
           <option value="KE">Kenya (prices in KES)</option>

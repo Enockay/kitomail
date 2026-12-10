@@ -17,6 +17,11 @@ const PATHS = {
   pause: "M8 5v14M16 5v14",
   menu: "M4 7h16M4 12h16M4 17h16",
   logout: "M14 4h5v16h-5M10 8l-4 4 4 4M6 12h10",
+  shield: "M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6zM9 12l2 2 4-4",
+  arrow: "M5 12h14M13 6l6 6-6 6",
+  phone: "M8 3h8a1 1 0 011 1v16a1 1 0 01-1 1H8a1 1 0 01-1-1V4a1 1 0 011-1zM11 18h2",
+  qr: "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 18h2v2h-2zM14 18h2M18 14h2",
+  pulse: "M3 12h4l2-5 4 10 2-5h6",
 } as const;
 
 export type IconName = keyof typeof PATHS;

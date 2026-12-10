@@ -11,6 +11,7 @@ import { DomainDetailPage } from "@/features/domains/DomainDetailPage";
 import { DomainsPage } from "@/features/domains/DomainsPage";
 import { MailboxDetailPage } from "@/features/mailboxes/MailboxDetailPage";
 import { MailboxesPage } from "@/features/mailboxes/MailboxesPage";
+import { LandingPage } from "@/features/landing/LandingPage";
 import { PublicSetupPage } from "@/features/setup/PublicSetupPage";
 import { RequireAuth, RequireRole } from "@/routes/guards";
 
@@ -43,6 +44,7 @@ export const router = createBrowserRouter([
       { path: "settings", element: <Placeholder title="Settings" /> },
     ],
   },
+  { path: "/welcome", element: <LandingPage /> },
   { path: "/login", element: <LoginPage /> },
   { path: "/register", element: <RegisterPage /> },
   { path: "/verify-email", element: <VerifyEmailPage /> },

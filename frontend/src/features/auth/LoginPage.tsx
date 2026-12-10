@@ -26,9 +26,9 @@ export function LoginPage() {
       footer={<>New to KitoMail? <Link className="font-bold text-primary no-underline" to="/register">Start a free trial</Link></>}>
       <form className="flex flex-col gap-[18px]" onSubmit={handleSubmit((v) => login.mutate(v))} noValidate>
         {login.isError && <InlineAlert>{errorMessage(login.error)}</InlineAlert>}
-        <Field label="Email" type="email" autoComplete="email" {...register("email")} error={errors.email?.message} />
+        <Field label="Email" type="email" autoComplete="email" placeholder="you@yourbusiness.co.ke" {...register("email")} error={errors.email?.message} />
         <div>
-          <PasswordField label="Password" autoComplete="current-password" {...register("password")}
+          <PasswordField label="Password" autoComplete="current-password" placeholder="Enter your password" {...register("password")}
             error={errors.password?.message} />
           <Link to="/forgot-password" className="mt-2 inline-block text-[13.5px] font-bold text-primary no-underline">
             Forgot your password?

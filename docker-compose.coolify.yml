@@ -41,7 +41,7 @@ services:
   # Runs the database migrations once per deploy; the API starts only if they succeed.
   migrate:
     <<: *backend
-    command: alembic upgrade head
+    command: sh -c "alembic upgrade head && python -m scripts.seed_plans"
     restart: "no"
 
   api:

@@ -47,3 +47,22 @@ select.input {
   cursor: pointer;
 }
 .input::placeholder { color: #8D9CB4; }
+
+/* Chrome paints autofilled fields light blue; keep our white field. */
+.input:-webkit-autofill,
+.input:-webkit-autofill:hover,
+.input:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--text);
+  -webkit-box-shadow: 0 0 0 1000px var(--surface) inset;
+  caret-color: var(--text);
+  transition: background-color 9999s ease-out 0s;
+}
+
+/* Marketing motion: a slow float and a rise-in. Off for people who ask for less motion. */
+@keyframes km-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+@keyframes km-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.km-float { animation: km-float 6s ease-in-out infinite; }
+.km-float-late { animation: km-float 6s ease-in-out 1.5s infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .km-float, .km-float-late, [style*="km-rise"] { animation: none !important; }
+}
