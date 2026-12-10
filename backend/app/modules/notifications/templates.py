@@ -157,3 +157,19 @@ def setup_link(address: str, link: str) -> Email:
         button_url=link,
         note="The link expires in 7 days. It never contains the password.",
     )
+
+
+def dns_review(full_name: str | None, domain: str, changes: list[str], link: str) -> Email:
+    return Email(
+        subject=f"{domain}: a DNS record needs your OK",
+        preheader="One record changed. Review the fix and apply it in one click.",
+        heading="A DNS record needs your OK",
+        greeting=first_name(full_name),
+        paragraphs=[f"A record for {domain} no longer matches what email needs. We prepared the fix, but it "
+                    "touches a record your other services may also use, so we wait for you before changing it."],
+        steps=changes,
+        button_text="Review the fix",
+        button_url=link,
+        note="Records only KitoMail uses are put back automatically. Until this is applied, some mail from "
+             f"{domain} may be marked as spam.",
+    )

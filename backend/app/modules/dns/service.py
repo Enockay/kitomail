@@ -108,4 +108,4 @@ async def request_plan(db: AsyncSession, domain_id: uuid.UUID) -> None:
 
 async def request_check(db: AsyncSession, domain_id: uuid.UUID) -> None:
     await publish(db, events.CHECK_REQUESTED, "domain", domain_id,
-                  {"domain_id": str(domain_id), "attempt": 0, "once": True})
+                  {"domain_id": str(domain_id), "attempt": 0, "once": True, "manual": True})

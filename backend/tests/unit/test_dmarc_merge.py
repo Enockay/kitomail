@@ -50,3 +50,16 @@ def test_spf_update_replaces_the_old_spf():
     desired = [DesiredRecord("spf", DnsRecordData("TXT", "@", "v=spf1 include:_spf.kitomailer.com ~all"))]
     [item] = plan_changes(desired, [old])
     assert item.action == "update" and item.replaces == [old]
+
+
+def test_auto_apply_rules():
+    from app.modules.dns.planner import PlanItem, auto_apply
+    create = PlanItem("create", "TXT", "_dmarc", None, "v", "Missing record.", purpose="dmarc")
+    fix_dkim = PlanItem("update", "TXT", "kito1._domainkey", "old", "new", "Replace", purpose="dkim")
+    fix_dmarc = PlanItem("update", "TXT", "_dmarc", "old", "new", "Merge", purpose="dmarc")
+    drop_mx = PlanItem("delete", "MX", "@", "old", None, "Old MX", destructive=True, purpose="mx")
+    assert auto_apply([create]) and auto_apply([create], repair=True)
+    assert not auto_apply([fix_dkim]) and auto_apply([create, fix_dkim], repair=True)
+    assert not auto_apply([fix_dmarc], repair=True)
+    assert not auto_apply([drop_mx], repair=True)
+    assert not auto_apply([])

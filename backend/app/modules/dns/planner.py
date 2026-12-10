@@ -138,3 +138,19 @@ def plan_changes(desired: list[DesiredRecord], current: list[DnsRecordData]) -> 
 
 def has_blocking_conflicts(items: list[PlanItem]) -> bool:
     return any(i.action == "conflict" for i in items)
+
+
+# Records only this platform uses. Putting them back as they should be cannot break anything else the
+# customer runs, so a repair may rewrite them without asking. SPF, DMARC and old MX records are shared
+# with the customer's other services and always wait for their approval.
+PLATFORM_OWNED = frozenset({"verify", "dkim", "autoconfig", "autodiscover", "srv_imaps", "srv_submission"})
+
+
+def auto_apply(items: list[PlanItem], repair: bool = False) -> bool:
+    """Whether a plan may be applied without review. Additions always may. A repair (a record that was
+    correct broke later) may also rewrite platform-owned records."""
+    if not items or any(i.action in ("conflict", "delete") or i.destructive for i in items):
+        return False
+    if all(i.action == "create" for i in items):
+        return True
+    return repair and all(i.action == "create" or i.purpose in PLATFORM_OWNED for i in items)

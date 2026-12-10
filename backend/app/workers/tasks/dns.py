@@ -12,7 +12,7 @@ from app.db.session import SyncSessionLocal
 from app.modules.dns import events
 from app.modules.dns.checks import domain_health, evaluate, fqdn, ready_to_activate
 from app.modules.dns.models import DnsChangePlan, DnsCheck, DnsConnection, DnsRecord
-from app.modules.dns.planner import plan_changes
+from app.modules.dns.planner import auto_apply, plan_changes
 from app.modules.dns.providers.base import DnsRecordData
 from app.modules.dns.providers.registry import provider_for_connection
 from app.modules.dns.records import DesiredRecord
@@ -87,7 +87,8 @@ def build_plan(self, payload: dict) -> None:
             return
 
         items = plan_changes(desired, current)
-        auto = bool(items) and all(i.action == "create" for i in items)
+        repair = bool(payload.get("repair"))
+        auto = auto_apply(items, repair)
         with SyncSessionLocal.begin() as s:
             s.execute(update(DnsChangePlan).where(DnsChangePlan.domain_id == uuid.UUID(domain_id),
                                                   DnsChangePlan.status.in_(LIVE))
@@ -106,8 +107,11 @@ def build_plan(self, payload: dict) -> None:
             publish_sync(s, events.PLAN_READY, "dns_change_plan", plan.id,
                          {"domain_id": domain_id, "plan_id": str(plan.id), "auto_approved": auto})
             if auto:
-                # Only additions, nothing existing changes: safe to apply without review.
+                # Additions, or a repair of records only we use: safe to apply without review.
                 publish_sync(s, events.PLAN_APPROVED, "dns_change_plan", plan.id, {"plan_id": str(plan.id)})
+            elif repair:
+                publish_sync(s, events.REVIEW_NEEDED, "dns_change_plan", plan.id,
+                             {"domain_id": domain_id, "plan_id": str(plan.id)})
 
 
 @celery.task(name="app.workers.tasks.dns.apply_plan", bind=True, max_retries=6,
@@ -175,6 +179,7 @@ def _finish(plan_id: uuid.UUID, status: str, result: dict[str, Any]) -> None:
 
 # Poll every 30 s for 10 minutes, then every 5 minutes until 48 hours (section 11.5).
 FAST_ATTEMPTS, FAST_DELAY = 20, 30
+REPAIR_AT = 3   # about 90 seconds after the records were written
 SLOW_ATTEMPTS, SLOW_DELAY = 20 + 574, 300
 
 
@@ -230,11 +235,16 @@ def verify_domain(self, payload: dict) -> None:
         domain = s.get(Domain, uuid.UUID(domain_id))
         domain.last_dns_check_at = now
         health = domain_health(by_purpose)
+        broken = any(st in ("missing", "mismatch") for st in by_purpose.values())
 
         if prev_status in ("awaiting_dns", "verifying"):
             if ready_to_activate(by_purpose, manual):
                 publish_sync(s, events.VERIFIED, "domain", domain.id, {"domain_id": domain_id})
                 return
+            # Still wrong a few checks after the records were written, or when the owner pressed Check now:
+            # rebuild the plan as a repair instead of waiting for the records to fix themselves.
+            if not manual and broken and (attempt == REPAIR_AT or payload.get("manual")):
+                publish_sync(s, events.PLAN_REQUESTED, "domain", domain.id, {"domain_id": domain_id, "repair": True})
             delay = next_delay(attempt)
             if delay is not None and not payload.get("once"):
                 verify_domain.apply_async(args=[{"domain_id": domain_id, "attempt": attempt + 1}],
@@ -245,9 +255,13 @@ def verify_domain(self, payload: dict) -> None:
         domain.health = health
         if prev_health == "healthy" and health in ("degraded", "broken"):
             domain.status = "degraded"
-            publish_sync(s, events.DRIFT_DETECTED, "domain", domain.id, {"domain_id": domain_id, "health": health})
+            publish_sync(s, events.DRIFT_DETECTED, "domain", domain.id,
+                         {"domain_id": domain_id, "health": health, "repair": True})
         elif prev_status == "degraded" and health == "healthy":
             domain.status = "active"
+        elif payload.get("manual") and broken and not manual:
+            # Check now on a domain that is already degraded: try the repair again.
+            publish_sync(s, events.PLAN_REQUESTED, "domain", domain.id, {"domain_id": domain_id, "repair": True})
 
 
 @celery.task(name="app.workers.tasks.dns.check_all_domains")
@@ -258,3 +272,26 @@ def check_all_domains() -> int:
     for i, did in enumerate(ids):
         verify_domain.apply_async(args=[{"domain_id": str(did), "attempt": 0, "once": True}], countdown=i % 600)
     return len(ids)
+
+
+@celery.task(name="app.workers.tasks.dns.notify_review", autoretry_for=(OSError,), retry_backoff=30, max_retries=5)
+def notify_review(payload: dict) -> None:
+    """A repair needs a change to records the customer shares with other services: ask the owner."""
+    from app.config import settings
+    from app.modules.accounts.models import Account
+    from app.modules.auth.models import User
+    from app.modules.notifications import templates
+    from app.modules.notifications.email import send_template
+
+    with SyncSessionLocal() as s:
+        plan = s.get(DnsChangePlan, uuid.UUID(payload["plan_id"]))
+        if plan is None or plan.status != "draft":
+            return
+        domain = s.get(Domain, plan.domain_id)
+        account = s.get(Account, plan.account_id)
+        owner = s.get(User, account.owner_user_id) if account else None
+        if domain is None or owner is None:
+            return
+        to, name, full_name = owner.email, domain.name, owner.full_name
+        changes = [f"{i['type']} {i['host']}: {i['reason']}" for i in plan.items][:6]
+    send_template(to, templates.dns_review(full_name, name, changes, f"{settings.app_origin}/domains/{plan.domain_id}"))

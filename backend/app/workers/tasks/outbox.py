@@ -25,6 +25,8 @@ HANDLERS: dict[str, str] = {
     "dns.plan_approved": "app.workers.tasks.dns.apply_plan",
     "dns.plan_applied": "app.workers.tasks.dns.verify_domain",
     "dns.check_requested": "app.workers.tasks.dns.verify_domain",
+    "dns.drift_detected": "app.workers.tasks.dns.build_plan",
+    "dns.review_needed": "app.workers.tasks.dns.notify_review",
     "dns.verified": "app.workers.tasks.domains.activate",
     "mailbox.requested": "app.workers.tasks.mailboxes.provision",
     "mailbox.password_reset": "app.workers.tasks.mailboxes.set_password",

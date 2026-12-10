@@ -6,3 +6,4 @@ PLAN_APPLIED = "dns.plan_applied"          # {"domain_id", "plan_id"}
 CHECK_REQUESTED = "dns.check_requested"    # {"domain_id", "attempt"}
 VERIFIED = "dns.verified"                  # {"domain_id"}
 DRIFT_DETECTED = "dns.drift_detected"      # {"domain_id", "health"}
+REVIEW_NEEDED = "dns.review_needed"        # {"domain_id", "plan_id"}  a repair plan waits for the owner
