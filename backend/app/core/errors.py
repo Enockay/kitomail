@@ -65,5 +65,10 @@ def install_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(RequestValidationError)
     async def _validation(_: Request, exc: RequestValidationError) -> JSONResponse:
-        return JSONResponse(_body("validation_error", "Some fields are not valid.",
-                                  {"errors": exc.errors()}), status_code=422)
+        # errors() can hold the raised exception under "ctx", which is not JSON: keep only plain fields.
+        errors = [{"field": ".".join(str(p) for p in e.get("loc", ()) if p != "body"),
+                   "message": str(e.get("msg", "")).removeprefix("Value error, "),
+                   "type": e.get("type", "")} for e in exc.errors()]
+        message = errors[0]["message"] if len(errors) == 1 else "Some fields are not valid."
+        return JSONResponse(_body("validation_error", message or "Some fields are not valid.",
+                                  {"errors": errors}), status_code=422)
