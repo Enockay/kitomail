@@ -10,9 +10,37 @@
    }
   },
   {
+   "service": "_imaps",
+   "protocol": "_tcp",
+   "priority": 0,
+   "weight": 1,
+   "port": 993,
+   "target": "mail.kitomailer.com",
+   "name": "@",
+   "type": "SRV",
+   "ttl": 3600,
+   "group": {
+    "type": "custom"
+   }
+  },
+  {
    "value": "v=spf1 ip4:194.163.164.189 ~all",
    "name": "_spf",
    "type": "TXT",
+   "ttl": 3600,
+   "group": {
+    "type": "custom"
+   }
+  },
+  {
+   "service": "_submissions",
+   "protocol": "_tcp",
+   "priority": 0,
+   "weight": 1,
+   "port": 465,
+   "target": "mail.kitomailer.com",
+   "name": "@",
+   "type": "SRV",
    "ttl": 3600,
    "group": {
     "type": "custom"
@@ -83,6 +111,15 @@
    }
   },
   {
+   "value": "v=DKIM1; h=sha256; k=rsa; p=MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAw/OA5rZ+w0sP2WE5oaFHNq96RmG2K7URNdK8w6GCbBul8G/jjXGR/POF8TkS0IIHaRBuLz4oj0vzSpMMHqhtF59QVidreTW9bn5j//qnsO0I+8hVZ66e0xMLZfg1OLJAR3An7pIJKtII4sfgRXRZX00CJnzRoPEmjZqV0S2vn82BYRPo2qi9CV4l1L0LeCXrLTj34EHe5lGZBelTqxYA/KMVSMRW5Hgauh1on6QjLLCmoeCBRxZqaHiqNpPuAty9eJDUdjVv7u3ovE7pk+uTgKAfAUDiElD3AM2qhJzcoQo65AmtUhvcftVOwDWtQpYEXNxexCPB9pQ5hEOYiICiRQIDAQAB",
+   "name": "kito1._domainkey",
+   "type": "TXT",
+   "ttl": 3600,
+   "group": {
+    "type": "custom"
+   }
+  },
+  {
    "address": "194.163.164.189",
    "name": "mail",
    "type": "A",
@@ -92,5 +129,5 @@
    }
   }
  ],
- "total": 10
+ "total": 13
 }
