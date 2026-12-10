@@ -29,6 +29,10 @@ class Forbidden(AppError):
     status_code, code = 403, "forbidden"
 
 
+class EmailNotVerified(Forbidden):
+    code = "email_not_verified"
+
+
 class Conflict(AppError):
     status_code, code = 409, "conflict"
 

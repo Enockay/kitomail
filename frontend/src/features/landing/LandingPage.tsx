@@ -4,6 +4,7 @@ import { Logo } from "@/components/layout/AuthLayout";
 import { DEMO_DOMAIN, DomainHealthCard, PhoneInbox, ProductPreview } from "@/components/marketing/ProductPreview";
 import { ButtonLink } from "@/components/ui/Button";
 import { Icon, type IconName } from "@/components/ui/Icon";
+import { AddressPlayground, AddressStrip, Comparison, Reveal, Security, SetupAnimation } from "./sections";
 
 // Only what the product does today. Prices are not shown until they are set in the admin console.
 
@@ -145,7 +146,7 @@ function HowItWorks() {
           body="Most businesses finish before their tea gets cold." />
         <ol className="mt-14 grid list-none gap-5 p-0 md:grid-cols-3">
           {STEPS.map((s, i) => (
-            <li key={s.title} className="relative rounded-2xl border border-border bg-white p-7">
+            <li key={s.title} className="relative rounded-2xl border border-border bg-white p-7 transition hover:-translate-y-1 hover:shadow-[0_20px_40px_-20px_rgba(14,26,43,.25)]">
               <span className="absolute right-6 top-5 text-[56px] font-extrabold leading-none text-primary-soft">{i + 1}</span>
               <span className="relative grid h-12 w-12 place-items-center rounded-xl bg-primary-soft text-primary">
                 <Icon name={s.icon} size={24} />
@@ -155,6 +156,7 @@ function HowItWorks() {
             </li>
           ))}
         </ol>
+        <Reveal><SetupAnimation /></Reveal>
       </div>
     </section>
   );
@@ -255,7 +257,7 @@ function Features() {
         <SectionTitle eyebrow="Features" title="Everything a small business needs from email" />
         <div className="mt-16 flex flex-col gap-20 md:gap-28">
           {FEATURES.map((f, i) => (
-            <div key={f.title} className="grid items-center gap-10 lg:grid-cols-2">
+            <Reveal key={f.title} className="grid items-center gap-10 lg:grid-cols-2">
               <div className={i % 2 ? "lg:order-2" : ""}>
                 <div className="text-[13px] font-bold uppercase tracking-[.12em] text-primary">{f.eyebrow}</div>
                 <h3 className="mt-3 text-[28px] font-extrabold leading-tight tracking-[-0.025em] text-text sm:text-[32px]">{f.title}</h3>
@@ -272,7 +274,7 @@ function Features() {
               <div className={`flex min-h-[380px] items-center justify-center overflow-hidden rounded-3xl bg-gradient-to-br from-primary-soft via-bg to-[#E6FAF5] p-8 ${i % 2 ? "lg:order-1" : ""}`}>
                 {f.visual}
               </div>
-            </div>
+            </Reveal>
           ))}
         </div>
       </div>
@@ -383,8 +385,12 @@ export function LandingPage() {
       <main>
         <Hero />
         <Apps />
+        <AddressPlayground />
+        <AddressStrip />
         <HowItWorks />
         <Features />
+        <Security />
+        <Comparison />
         <Plans />
         <Faq />
         <FinalCta />

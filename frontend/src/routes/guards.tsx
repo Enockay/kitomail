@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { Navigate, useLocation } from "react-router-dom";
 import { authApi } from "@/api/auth";
+import { CheckEmailPage } from "@/features/auth/CheckEmailPage";
 import { LandingPage } from "@/features/landing/LandingPage";
 import { useAuth } from "@/store/auth";
 
@@ -42,6 +43,7 @@ export function RequireAuth({ children }: { children: ReactNode }) {
     if (loc.pathname === "/") return <LandingPage />;
     return <Navigate to={`/login?next=${encodeURIComponent(loc.pathname + loc.search)}`} replace />;
   }
+  if (!me.data?.email_verified) return <CheckEmailPage email={me.data?.email ?? ""} />;
   return <>{children}</>;
 }
 

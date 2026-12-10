@@ -9,7 +9,7 @@ from fastapi import Depends, Header, Request
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.errors import Forbidden, Unauthorized
+from app.core.errors import EmailNotVerified, Forbidden, Unauthorized
 from app.core.security import decode_access_token
 from app.db.session import get_db, set_tenant
 from app.modules.accounts.models import Membership
@@ -51,7 +51,10 @@ class AccountContext:
 async def current_account(request: Request, db: DB, user: CurrentUser,
                           x_account_id: Annotated[str | None, Header()] = None) -> AccountContext:
     """Account comes from the X-Account-Id header or the token's acc claim.
-    Membership is checked, then the transaction is scoped to that account for RLS."""
+    Membership is checked, then the transaction is scoped to that account for RLS.
+    Nothing inside an account is reachable until the user has confirmed their email address."""
+    if user.email_verified_at is None:
+        raise EmailNotVerified("Confirm your email address to open your account.")
     raw = x_account_id or request.state.claims.get("acc")
     if not raw:
         raise Forbidden("No account selected.")
