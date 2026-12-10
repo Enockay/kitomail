@@ -1,4 +1,4 @@
-# KitoMail mail stack (Postfix, Dovecot, rspamd, OpenDKIM), deployed as a Docker Compose
+# KitoMail mail stack (Postfix, Dovecot, rspamd), deployed as a Docker Compose
 # resource in Coolify. Set these in Coolify's environment variables for the resource:
 #   MAIL_HOSTNAME   mail.kitomailer.com
 #   DB_HOST         KitoMail Postgres container name (it is on the coolify network)
@@ -6,10 +6,9 @@
 #   DB_NAME         Kitodatabase (mail tables live in its "mail" schema)
 #   DB_USER         kito_mail_ro      (read-only role, see infra/mailstack/server/setup-db.sh)
 #   DB_PASSWORD
-#   DKIM_DOMAIN     kitomailer.com
-#   DKIM_SELECTOR   kito1
 # TLS: Postfix and Dovecot read /data/kitomail/certs/{fullchain,privkey}.pem on the host,
 # filled by infra/mailstack/server/extract-cert.sh (see docs/tls-certs.md).
+# DKIM: rspamd signs outgoing mail with dkim-keys/<domain>/<selector>.private.
 
 x-db-env: &db-env
   MAIL_HOSTNAME: ${MAIL_HOSTNAME:-mail.kitomailer.com}
@@ -36,7 +35,6 @@ services:
     networks: [default, coolify]
     depends_on:
       - rspamd
-      - opendkim
     restart: unless-stopped
 
   dovecot:
@@ -55,15 +53,10 @@ services:
 
   rspamd:
     build: ./infra/mailstack/rspamd
-    restart: unless-stopped
-
-  opendkim:
-    build: ./infra/mailstack/opendkim
-    environment:
-      DKIM_DOMAIN: ${DKIM_DOMAIN:-kitomailer.com}
-      DKIM_SELECTOR: ${DKIM_SELECTOR:-kito1}
     volumes:
-      - dkim-keys:/etc/opendkim/keys
+      # DKIM private keys, one folder per domain. Back this volume up: losing a key means
+      # publishing a new DKIM record for that domain.
+      - dkim-keys:/var/lib/rspamd/dkim
     restart: unless-stopped
 
 volumes:

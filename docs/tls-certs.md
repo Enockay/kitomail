@@ -44,11 +44,19 @@ Compose resource in Coolify, built from this repository. Mail host: `mail.kitoma
 - No domain is assigned to any service: mail ports (25, 465, 587, 143, 993) are published directly.
 - Environment variables: `DB_HOST` (the KitoMail Postgres container name; the stack joins the
   `coolify` network to reach it), `DB_PASSWORD`, and optionally
-  `MAIL_HOSTNAME`, `DB_NAME`, `DB_USER`, `DB_PORT`, `DKIM_DOMAIN`, `DKIM_SELECTOR` (defaults are in
+  `MAIL_HOSTNAME`, `DB_NAME`, `DB_USER`, `DB_PORT` (defaults are in
   the compose file).
 
-## After the first deploy
+## DKIM keys
 
-The OpenDKIM container generates the DKIM key on first start and prints the public record in its
-logs. Publish it as `kito1._domainkey.kitomailer.com` TXT. The key lives in the `dkim-keys` volume;
-back that volume up, since losing it means publishing a new key.
+rspamd signs outgoing mail. Keys live in the `dkim-keys` volume as `<domain>/<selector>.private`
+(selector `kito1`); a domain without a key is sent unsigned. To add a key by hand:
+
+```sh
+R=$(docker ps -q --filter label=com.docker.compose.service=rspamd | head -1)
+docker exec $R sh -c 'mkdir -p /var/lib/rspamd/dkim/example.com && rspamadm dkim_keygen -b 2048 -s kito1 -d example.com -k /var/lib/rspamd/dkim/example.com/kito1.private'
+```
+
+The command prints the TXT record to publish at `kito1._domainkey.example.com`. Back the volume
+up: losing a key means publishing a new record. (The platform will manage keys through the mail
+engine adapter.)

@@ -52,7 +52,7 @@ smtp_tls_protocols = !SSLv2, !SSLv3, !TLSv1, !TLSv1.1
 # --- Milters: rspamd (filtering) then OpenDKIM (signing) ---
 milter_default_action = accept
 milter_protocol = 6
-smtpd_milters = inet:rspamd:11332, inet:opendkim:8891
+smtpd_milters = inet:rspamd:11332
 non_smtpd_milters = $smtpd_milters
 
 # --- Anti-abuse basics ---
