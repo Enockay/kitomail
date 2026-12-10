@@ -10,10 +10,15 @@ Compose resource in Coolify, built from this repository. Mail host: `mail.kitoma
    database because the platform has tables with the same names. Create it with a read-only role:
 
    ```sh
-   # on the server, from a checkout of this repo
-   printf 'DB_NAME=kitomail_mail\nDB_USER=kito_mail_ro\nDB_PASSWORD=%s\n' "$(openssl rand -hex 24)" > /root/kitomail-mail.env
-   chmod 600 /root/kitomail-mail.env
+   # on the server, from a checkout of this repo; /root/kitomail-mail.env holds the same
+   # DB_NAME, DB_USER and DB_PASSWORD as the mail stack's Coolify variables (chmod 600)
    sh infra/mailstack/server/setup-db.sh <kitomail-postgres-container> /root/kitomail-mail.env
+   ```
+
+   The platform database needs its two roles as well (API and workers):
+
+   ```sh
+   KITO_APP_PASSWORD=... KITO_WORKER_PASSWORD=... sh infra/postgres/setup-roles.sh <kitomail-postgres-container>
    ```
 
 2. **Certificate.** Coolify's Traefik owns ports 80 and 443, so it issues the certificate:
@@ -38,7 +43,7 @@ Compose resource in Coolify, built from this repository. Mail host: `mail.kitoma
 - Type: Docker Compose, from this GitHub repository, compose file `docker-compose.yml`.
 - No domain is assigned to any service: mail ports (25, 465, 587, 143, 993) are published directly.
 - Environment variables: `DB_HOST` (the KitoMail Postgres container name; the stack joins the
-  `coolify` network to reach it), `DB_PASSWORD` (from `/root/kitomail-mail.env`), and optionally
+  `coolify` network to reach it), `DB_PASSWORD`, and optionally
   `MAIL_HOSTNAME`, `DB_NAME`, `DB_USER`, `DB_PORT`, `DKIM_DOMAIN`, `DKIM_SELECTOR` (defaults are in
   the compose file).
 
