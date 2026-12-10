@@ -22,9 +22,13 @@ class Settings(BaseSettings):
     access_token_minutes: int = 15
     refresh_token_days: int = 30
 
-    engine_kind: str = "fake"  # fake | stalwart | mailcow
+    engine_kind: str = "fake"  # fake | postfix (stalwart and mailcow adapters are not written)
+    # postfix: database URL of the role that writes the mail schema (Postfix and Dovecot read it).
     engine_admin_url: str = ""
     engine_admin_secret: str = ""
+    mail_schema: str = "mail"
+    # Folder shared with rspamd: DKIM private keys as <domain>/<selector>.private.
+    dkim_keys_dir: str = "/dkim"
 
     # Platform email (welcome, verification, reset). Dev: Mailpit. Prod: the relay's SMTP.
     smtp_host: str = "mailpit"

@@ -21,6 +21,6 @@ class MailServer(Base, IdMixin, TimestampMixin):
     capacity_mailboxes: Mapped[int] = mapped_column(Integer, default=5000)
 
     __table_args__ = (
-        CheckConstraint("engine_kind in ('fake','stalwart','mailcow')", name="engine_kind"),
+        CheckConstraint("engine_kind in ('fake','postfix','stalwart','mailcow')", name="engine_kind"),
         CheckConstraint("status in ('active','draining','maintenance')", name="status"),
     )
