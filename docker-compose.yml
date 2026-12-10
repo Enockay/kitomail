@@ -8,7 +8,8 @@
 #   DB_PASSWORD
 # TLS: Postfix and Dovecot read /data/kitomail/certs/{fullchain,privkey}.pem on the host,
 # filled by infra/mailstack/server/extract-cert.sh (see docs/tls-certs.md).
-# DKIM: rspamd signs outgoing mail with dkim-keys/<domain>/<selector>.private.
+# DKIM: rspamd signs outgoing mail with /data/kitomail/dkim/<domain>/<selector>.private on the host,
+# written by the platform worker (uid/gid 1000). Back that folder up: losing a key means a new DNS record.
 
 x-db-env: &db-env
   MAIL_HOSTNAME: ${MAIL_HOSTNAME:-mail.kitomailer.com}
@@ -54,16 +55,14 @@ services:
   rspamd:
     build: ./infra/mailstack/rspamd
     volumes:
-      # DKIM private keys, one folder per domain. Back this volume up: losing a key means
-      # publishing a new DKIM record for that domain.
-      - dkim-keys:/var/lib/rspamd/dkim
+      # DKIM private keys, one folder per domain. Shared with the platform worker, which writes a key for each new domain.
+      - /data/kitomail/dkim:/var/lib/rspamd/dkim:ro
     restart: unless-stopped
 
 volumes:
   postfix-spool:
   postfix-sockets:
   mail-data:
-  dkim-keys:
 
 networks:
   coolify:
