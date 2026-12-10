@@ -3,7 +3,7 @@
 #   MAIL_HOSTNAME   mail.kitomailer.com
 #   DB_HOST         KitoMail Postgres container name (it is on the coolify network)
 #   DB_PORT         5432
-#   DB_NAME         kitomail_mail
+#   DB_NAME         Kitodatabase (mail tables live in its "mail" schema)
 #   DB_USER         kito_mail_ro      (read-only role, see infra/mailstack/server/setup-db.sh)
 #   DB_PASSWORD
 #   DKIM_DOMAIN     kitomailer.com
@@ -15,7 +15,7 @@ x-db-env: &db-env
   MAIL_HOSTNAME: ${MAIL_HOSTNAME:-mail.kitomailer.com}
   DB_HOST: ${DB_HOST}
   DB_PORT: ${DB_PORT:-5432}
-  DB_NAME: ${DB_NAME:-kitomail_mail}
+  DB_NAME: ${DB_NAME:-Kitodatabase}
   DB_USER: ${DB_USER:-kito_mail_ro}
   DB_PASSWORD: ${DB_PASSWORD}
 

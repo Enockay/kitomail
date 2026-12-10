@@ -5,13 +5,13 @@ Compose resource in Coolify, built from this repository. Mail host: `mail.kitoma
 
 ## One-time server steps (before the first deploy)
 
-1. **Database.** Postfix and Dovecot read `domains`, `mailboxes` and `aliases` from their own
-   database, `kitomail_mail`, in the KitoMail Postgres instance. They do not share the platform's
-   database because the platform has tables with the same names. Create it with a read-only role:
+1. **Database.** Postfix and Dovecot read `domains`, `mailboxes` and `aliases` from the `mail`
+   schema of `Kitodatabase` (the Coolify Postgres resource). The platform uses the `public` schema,
+   which has tables with the same names. Create the schema and a read-only role:
 
    ```sh
    # on the server, from a checkout of this repo; /root/kitomail-mail.env holds the same
-   # DB_NAME, DB_USER and DB_PASSWORD as the mail stack's Coolify variables (chmod 600)
+   # DB_USER and DB_PASSWORD as the mail stack's Coolify variables (chmod 600)
    sh infra/mailstack/server/setup-db.sh <kitomail-postgres-container> /root/kitomail-mail.env
    ```
 
