@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
-import { NavLink, Outlet, useNavigate } from "react-router-dom";
+import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { formatDate } from "@/lib/format";
 import { useUsage } from "@/api/account";
 import { authApi } from "@/api/auth";
@@ -36,21 +36,34 @@ function Logo({ small }: { small?: boolean }) {
   );
 }
 
+function PastDueBanner() {
+  const u = useUsage().data;
+  const { pathname } = useLocation();
+  if (u?.account_status !== "past_due" || pathname.startsWith("/billing")) return null;
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2 rounded-[14px] border border-danger-border bg-danger-soft px-5 py-3 text-[14.5px] text-danger">
+      <span><b>Your plan has ended.</b> Mailboxes still receive mail but cannot send until you renew.</span>
+      <Link to="/billing" className="font-bold text-danger">Renew now</Link>
+    </div>
+  );
+}
+
 function PlanCard() {
   const u = useUsage().data;
   if (!u) return null;
   const pct = u.plan.max_mailboxes ? Math.min(100, (u.mailboxes / u.plan.max_mailboxes) * 100) : 0;
   return (
-    <div className="rounded-[14px] bg-white/[.06] p-4">
+    <Link to="/billing" className="block rounded-[14px] bg-white/[.06] p-4 no-underline hover:bg-white/[.09]">
       <div className="text-[15px] font-bold text-white">{u.plan.name} plan</div>
-      <div className="mb-3 text-[13px] text-navy-muted">
-        {u.account_status === "trial" ? "Trial ends" : "Renews"} {formatDate(u.period_end)}
+      <div className={`mb-3 text-[13px] ${u.account_status === "past_due" ? "font-bold text-[#FF9C8A]" : "text-navy-muted"}`}>
+        {u.account_status === "trial" ? `Trial ends ${formatDate(u.period_end)}`
+          : u.account_status === "past_due" ? "Ended: renew to send mail" : `Paid until ${formatDate(u.period_end)}`}
       </div>
       <div className="h-1.5 rounded-full bg-white/[.12]">
         <div className="h-1.5 rounded-full bg-[#7C97FF]" style={{ width: `${pct}%` }} />
       </div>
       <div className="mt-2 text-[13px] text-navy-text">{u.mailboxes} of {u.plan.max_mailboxes} mailboxes used</div>
-    </div>
+    </Link>
   );
 }
 
@@ -144,6 +157,7 @@ export function AppShell() {
               </Button>
             </div>
           )}
+          <PastDueBanner />
           <Outlet />
         </main>
       </div>

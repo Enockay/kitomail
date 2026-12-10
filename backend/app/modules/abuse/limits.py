@@ -23,6 +23,7 @@ class Sender:
     address: str
     daily_limit: int
     paused: bool = False
+    account_ok: bool = True   # trial or paid; past_due accounts receive but do not send
 
     @property
     def hourly_limit(self) -> int:
@@ -54,6 +55,8 @@ def paused_key(mailbox_id: uuid.UUID) -> str:
 PAUSED = ("550 5.7.1 Sending from this mailbox is paused because it sent an unusual amount of mail. "
           "The account owner can resume it in KitoMail.")
 NOT_YOURS = "553 5.7.1 You can only send as an address on your own domain."
+NOT_PAID = ("550 5.7.1 Sending is off because this domain's KitoMail plan has ended. "
+            "The account owner can renew it in KitoMail; incoming mail still arrives.")
 
 
 def over_daily(limit: int) -> str:
@@ -71,6 +74,8 @@ def decide(sender: Sender, login: str, envelope_from: str, hour_count: int, day_
     """hour_count and day_count already include this recipient."""
     if not may_send_as(login, envelope_from):
         return Decision(NOT_YOURS)
+    if not sender.account_ok:
+        return Decision(NOT_PAID)
     if sender.paused:
         return Decision(PAUSED)
     if day_count > sender.daily_limit:

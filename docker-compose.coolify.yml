@@ -34,6 +34,7 @@ x-backend: &backend
     SMTP_PASS: ${SMTP_PASS:-}
     MAIL_FROM: ${MAIL_FROM:-KitoMail <no-reply@kitomailer.com>}
     SENTRY_DSN: ${SENTRY_DSN:-}
+    PAYSTACK_SECRET_KEY: ${PAYSTACK_SECRET_KEY:-}
   networks: [default, coolify]
   restart: unless-stopped
 

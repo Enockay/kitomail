@@ -44,3 +44,29 @@ class Subscription(Base, IdMixin, AccountScopedMixin, TimestampMixin):
         CheckConstraint("status in ('trialing','active','past_due','canceled')", name="status"),
         CheckConstraint("provider in ('paystack','mpesa','manual')", name="provider"),
     )
+
+
+PAYMENT_STATUSES = ("pending", "success", "failed", "abandoned")
+
+
+class Payment(Base, IdMixin, AccountScopedMixin, TimestampMixin):
+    """One checkout. Paying buys whole months of a plan; mobile money cannot be charged automatically."""
+    __tablename__ = "payments"
+
+    plan_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("plans.id", ondelete="RESTRICT"))
+    months: Mapped[int] = mapped_column(Integer)
+    amount_cents: Mapped[int] = mapped_column(Integer)
+    currency: Mapped[str] = mapped_column(String(3), default="KES")
+    provider: Mapped[str] = mapped_column(String(16), default="paystack")
+    reference: Mapped[str] = mapped_column(String(64), unique=True)
+    status: Mapped[str] = mapped_column(String(16), default="pending")
+    channel: Mapped[str | None] = mapped_column(String(32))   # card, mobile_money ...
+    paid_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    period_end: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # paid up to, once applied
+    created_by: Mapped[uuid.UUID | None] = mapped_column()
+    error: Mapped[str | None] = mapped_column(String(300))
+
+    __table_args__ = (
+        CheckConstraint("status in (" + ",".join(f"'{s}'" for s in PAYMENT_STATUSES) + ")", name="status"),
+        CheckConstraint("months between 1 and 24", name="months"),
+    )

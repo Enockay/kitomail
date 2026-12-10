@@ -12,6 +12,7 @@ import os
 import socketserver
 import threading
 import time
+from dataclasses import replace
 from datetime import UTC, datetime
 
 import redis
@@ -23,6 +24,7 @@ from app.db.registry import import_all_models
 from app.db.session import SyncSessionLocal
 from app.modules.accounts.models import Account
 from app.modules.billing.models import Plan
+from app.modules.billing.periods import GOOD_STANDING
 from app.modules.mailboxes.models import Mailbox
 from app.modules.outbox.service import publish_sync
 
@@ -45,14 +47,15 @@ def lookup(login: str) -> Sender | None:
     with SyncSessionLocal() as s:
         row = s.execute(
             select(Mailbox.id, Mailbox.account_id, Mailbox.address, Mailbox.sending_paused_at,
-                   Plan.outbound_per_day_per_mailbox)
+                   Plan.outbound_per_day_per_mailbox, Account.status)
             .join(Account, Account.id == Mailbox.account_id)
             .outerjoin(Plan, Plan.id == Account.plan_id)
             .where(Mailbox.address == login, Mailbox.deleted_at.is_(None))
         ).first()
     sender = None
     if row:
-        sender = Sender(row.id, row.account_id, row.address, row.outbound_per_day_per_mailbox or DEFAULT_DAILY)
+        sender = Sender(row.id, row.account_id, row.address, row.outbound_per_day_per_mailbox or DEFAULT_DAILY,
+                        account_ok=row.status in GOOD_STANDING)
         if row.sending_paused_at is not None:
             _redis.set(paused_key(row.id), "1")   # heal the flag if Redis lost it
     with _cache_lock:
@@ -83,7 +86,7 @@ def evaluate(attrs: dict[str, str]) -> str:
     if sender is None:
         return "DUNNO"
     if _redis.exists(paused_key(sender.mailbox_id)):
-        sender = Sender(sender.mailbox_id, sender.account_id, sender.address, sender.daily_limit, paused=True)
+        sender = replace(sender, paused=True)
 
     hour_key, day_key = window_keys(sender.mailbox_id, datetime.now(UTC))
     pipe = _redis.pipeline()

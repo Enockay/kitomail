@@ -13,6 +13,8 @@ import { MailboxDetailPage } from "@/features/mailboxes/MailboxDetailPage";
 import { MailboxesPage } from "@/features/mailboxes/MailboxesPage";
 import { LandingPage } from "@/features/landing/LandingPage";
 import { PublicSetupPage } from "@/features/setup/PublicSetupPage";
+import { BillingPage } from "@/features/billing/BillingPage";
+import { BillingReturnPage } from "@/features/billing/BillingReturnPage";
 import { RequireAuth, RequireRole } from "@/routes/guards";
 
 function Placeholder({ title }: { title: string }) {
@@ -39,7 +41,8 @@ export const router = createBrowserRouter([
       { path: "mailboxes", element: <MailboxesPage /> },
       { path: "mailboxes/:id", element: <MailboxDetailPage /> },
       { path: "aliases", element: <Placeholder title="Aliases" /> },
-      { path: "billing", element: <Placeholder title="Billing" /> },
+      { path: "billing", element: <BillingPage /> },
+      { path: "billing/return", element: <BillingReturnPage /> },
       { path: "team", element: <Placeholder title="Team" /> },
       { path: "settings", element: <Placeholder title="Settings" /> },
     ],

@@ -4,6 +4,7 @@ no web fonts or images (Gmail and Outlook block or strip them), a button that st
 dropped, and a plain-text copy of every message."""
 
 from dataclasses import dataclass, field
+from datetime import datetime
 from html import escape
 
 NAVY = "#0E1A2B"
@@ -191,4 +192,59 @@ def sending_paused(full_name: str | None, address: str, reason: str, link: str) 
         button_url=link,
         note="If this was a planned mailing, you can resume at once. Large mailings are better sent through a "
              "newsletter service.",
+    )
+
+
+def _kes(cents: int, currency: str = "KES") -> str:
+    return f"{currency} {cents / 100:,.0f}" if cents % 100 == 0 else f"{currency} {cents / 100:,.2f}"
+
+
+def _day(d: datetime) -> str:
+    return f"{d.day} {d:%b %Y}"
+
+
+def payment_received(full_name: str | None, plan_name: str, months: int, amount_cents: int, currency: str,
+                     paid_until: datetime, reference: str, link: str) -> Email:
+    period = "1 month" if months == 1 else f"{months} months"
+    return Email(
+        subject=f"Payment received: KitoMail {plan_name}, {period}",
+        preheader=f"{_kes(amount_cents, currency)} paid. Your plan runs until {_day(paid_until)}.",
+        heading="Thank you, your payment went through",
+        greeting=first_name(full_name),
+        paragraphs=[f"We received {_kes(amount_cents, currency)} for {period} of the {plan_name} plan. "
+                    f"Your plan now runs until {_day(paid_until)}."],
+        steps=[f"Plan: {plan_name}", f"Paid: {_kes(amount_cents, currency)}", f"Valid until: {_day(paid_until)}",
+               f"Reference: {reference}"],
+        button_text="View billing",
+        button_url=link,
+        note="Keep this email as your receipt.",
+    )
+
+
+def renewal_reminder(full_name: str | None, paid_until: datetime, link: str) -> Email:
+    return Email(
+        subject=f"Your KitoMail plan ends on {_day(paid_until)}",
+        preheader="Renew with M-Pesa, Airtel Money or a card to keep sending mail.",
+        heading="Your plan ends soon",
+        greeting=first_name(full_name),
+        paragraphs=[f"Your KitoMail plan ends on {_day(paid_until)}. After that your mailboxes keep receiving mail, "
+                    "but they stop sending until the plan is renewed.",
+                    "You can pay with M-Pesa, Airtel Money or a Visa or Mastercard card. Paying early adds the "
+                    "months after your current end date, so you lose no days."],
+        button_text="Renew now",
+        button_url=link,
+    )
+
+
+def subscription_ended(full_name: str | None, link: str) -> Email:
+    return Email(
+        subject="Your KitoMail plan has ended: sending is paused",
+        preheader="Mail still arrives. Renew to start sending again.",
+        heading="Your plan has ended",
+        greeting=first_name(full_name),
+        paragraphs=["Your KitoMail plan has ended, so your mailboxes can no longer send mail. Incoming mail still "
+                    "arrives and nothing has been deleted.",
+                    "Renew with M-Pesa, Airtel Money or a card and sending starts again within a minute."],
+        button_text="Renew now",
+        button_url=link,
     )

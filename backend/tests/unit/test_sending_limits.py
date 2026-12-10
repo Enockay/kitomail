@@ -148,3 +148,11 @@ def test_sending_paused_email():
     text, html = templates.render(templates.sending_paused("Amina W", "sales@acme.co.ke", "Sent to 101 recipients.",
                                                            "https://app/x"))
     assert "Hi Amina" in text and "Resume sending" in text and "sales@acme.co.ke" in html
+
+
+def test_unpaid_account_cannot_send():
+    from dataclasses import replace
+    lapsed = replace(BOX, account_ok=False)
+    assert decide(lapsed, BOX.address, BOX.address, 1, 1).action == limits.NOT_PAID
+    # spoofing is still reported as spoofing
+    assert decide(lapsed, BOX.address, "x@bank.com", 1, 1).action == NOT_YOURS

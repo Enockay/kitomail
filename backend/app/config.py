@@ -18,6 +18,10 @@ class Settings(BaseSettings):
     platform_domain: str = "kitomail.com"
     mail_hostname: str = "mail.kitomail.com"
     app_origin: str = "http://localhost:5173"
+    # Paystack (cards, M-Pesa, Airtel Money). The secret key also signs webhooks. Empty disables checkout.
+    paystack_secret_key: str = ""
+    paystack_base_url: str = "https://api.paystack.co"
+
     # Roundcube webmail. Empty means https://<mail_hostname>.
     webmail_url: str = ""
 
