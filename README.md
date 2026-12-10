@@ -19,12 +19,13 @@ Backend modules live in `backend/app/modules/<name>/` and follow one shape:
 A module never imports another module's `models` or `repo`. It calls that module's `service`
 or reacts to its outbox event.
 
-## Two compose files
+## Compose files
 
 | File | What it runs | Where |
 |---|---|---|
-| `docker-compose.yml` | Mail stack: Postfix, Dovecot, rspamd, OpenDKIM | Coolify (uses the shared Coolify Postgres) |
-| `docker-compose.platform.yml` (+ `docker-compose.dev.yml` locally) | Platform: API, workers, scheduler, Postgres, Redis, Caddy | Local dev now; production later |
+| `docker-compose.yml` | Mail stack: Postfix, Dovecot, rspamd (spam filtering and DKIM signing) | Coolify (uses the shared Coolify Postgres) |
+| `docker-compose.coolify.yml` | Platform: migrations, API, workers, scheduler, Redis, web (nginx + React app) | Coolify (uses the shared Coolify Postgres, Traefik for TLS) |
+| `docker-compose.platform.yml` + `docker-compose.dev.yml` | Platform with its own Postgres, Redis and Mailpit | Local development |
 
 The platform talks to the mail engine only through the `MailEngine` adapter
 (`backend/app/modules/engine/`). Locally it uses a fake engine, so the mail stack is not needed.

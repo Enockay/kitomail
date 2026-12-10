@@ -60,3 +60,13 @@ docker exec $R sh -c 'mkdir -p /var/lib/rspamd/dkim/example.com && rspamadm dkim
 The command prints the TXT record to publish at `kito1._domainkey.example.com`. Back the volume
 up: losing a key means publishing a new record. (The platform will manage keys through the mail
 engine adapter.)
+
+## Platform (API, workers, web app)
+
+1. Create the platform roles in Kitodatabase (once; rerunning resets their passwords):
+   `KITO_APP_PASSWORD=... KITO_WORKER_PASSWORD=... sh infra/postgres/setup-roles.sh tpekl4rkwdq5jpsh8j7os3ad`
+2. Coolify > New resource > the GitHub repo > build pack **Docker Compose**, compose file `docker-compose.coolify.yml`.
+3. Give a domain only to the `web` service: `https://app.kitomailer.com` (port 80). No other service gets a domain.
+4. Paste `.env.production` into the resource's environment variables.
+5. Deploy. `migrate` runs `alembic upgrade head` as the database owner; the API, worker and scheduler start only if it succeeds.
+   Check: `https://app.kitomailer.com/api/v1/ready` returns `{"status":"ready","database":"ok","redis":"ok"}`.
