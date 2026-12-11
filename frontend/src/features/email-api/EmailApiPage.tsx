@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { errorMessage } from "@/api/client";
 import { domainsApi } from "@/api/domains";
 import { API_BASE, emailApi, type ApiEmail, type ApiKey, type ApiKeyCreated } from "@/api/emailApi";
@@ -16,37 +16,75 @@ import { PasswordField } from "@/components/ui/PasswordField";
 import { useDebounce } from "@/hooks/useDebounce";
 import { formatDate, timeAgo } from "@/lib/format";
 import { useCurrentRole } from "@/routes/guards";
+import { SuppressionsTab } from "./SuppressionsTab";
+import { WebhooksTab } from "./WebhooksTab";
 
 const SENDABLE = ["active", "degraded"];
 const PAGE = 25;
-const EMAIL_STATUS: Record<string, [Tone, string]> = {
-  queued: ["warn", "Queued"], sent: ["ok", "Sent"], failed: ["danger", "Failed"],
-};
+/** One status for an email: where it is, then what happened to its recipients. */
+function outcome(m: ApiEmail): [Tone, string] {
+  if (m.status === "queued") return ["warn", "Queued"];
+  if (m.status === "failed") return ["danger", "Failed"];
+  const n = m.recipients;
+  const delivered = m.delivered ?? 0, bounced = m.bounced ?? 0;
+  if (m.complained) return ["danger", "Spam report"];
+  if (bounced >= n) return ["danger", "Bounced"];
+  if (delivered >= n) return ["ok", "Delivered"];
+  if (bounced) return ["warn", `${bounced} of ${n} bounced`];
+  if (delivered) return ["ok", `${delivered} of ${n} delivered`];
+  return ["info", "Sending"];
+}
 
-function EmailStatus({ status }: { status: string }) {
-  const [tone, label] = EMAIL_STATUS[status] ?? ["neutral", status];
+function EmailStatus({ email }: { email: ApiEmail }) {
+  const [tone, label] = outcome(email);
   return <StatusChip tone={tone} label={label} />;
 }
+
+const TABS = [["overview", "Overview"], ["emails", "Sent emails"], ["suppressions", "Suppressions"], ["webhooks", "Webhooks"]] as const;
+type Tab = (typeof TABS)[number][0];
 
 export function EmailApiPage() {
   const role = useCurrentRole();
   const canManage = role === "owner" || role === "admin";
+  const [params, setParams] = useSearchParams();
+  const tabs = TABS.filter(([t]) => t !== "webhooks" || canManage);
+  const tab = (tabs.find(([t]) => t === params.get("tab"))?.[0] ?? "overview") as Tab;
   const domains = useQuery({ queryKey: ["domains"], queryFn: domainsApi.list });
   const sendable = domains.data?.filter((d) => SENDABLE.includes(d.status)) ?? [];
+  const usage = useQuery({ queryKey: ["api-usage"], queryFn: emailApi.usage, refetchInterval: 30_000 });
 
   return (
     <>
       <PageHeader title="Email API"
         subtitle="Send receipts, sign-in codes and alerts from your own app, from any address on your domains." />
-      <UsageCard />
-      {domains.data && sendable.length === 0 && (
-        <InlineAlert tone="warn" title="No domain is ready to send yet">
-          The API sends from domains whose DNS is set up. <Link to="/domains">Finish a domain</Link> first.
+      {usage.data?.paused && (
+        <InlineAlert title="Email API sending is paused">
+          {usage.data.paused_reason} We stopped it to protect your domains' reputation. Your mailboxes are not
+          affected. Contact KitoMail support to turn it back on.
         </InlineAlert>
       )}
-      <QuickStart domain={sendable[0]?.name} />
-      {canManage && <KeysCard domains={sendable} />}
-      <EmailsCard />
+      <nav className="-mb-2 flex gap-1 overflow-x-auto border-b border-border" role="tablist" aria-label="Email API">
+        {tabs.map(([t, label]) => (
+          <button key={t} type="button" role="tab" aria-selected={tab === t}
+            onClick={() => setParams(t === "overview" ? {} : { tab: t })}
+            className={`-mb-px flex-none border-b-2 px-3.5 py-2.5 text-[14.5px] font-bold ${tab === t ? "border-primary text-text" : "border-transparent text-muted hover:text-text"}`}>
+            {label}
+          </button>
+        ))}
+      </nav>
+      {tab === "overview" && <>
+        <UsageCard />
+        {domains.data && sendable.length === 0 && (
+          <InlineAlert tone="warn" title="No domain is ready to send yet">
+            The API sends from domains whose DNS is set up. <Link to="/domains">Finish a domain</Link> first.
+          </InlineAlert>
+        )}
+        <QuickStart domain={sendable[0]?.name} />
+        {canManage && <KeysCard domains={sendable} />}
+      </>}
+      {tab === "emails" && <EmailsCard />}
+      {tab === "suppressions" && <SuppressionsTab canManage={canManage} />}
+      {tab === "webhooks" && <WebhooksTab />}
     </>
   );
 }
@@ -275,13 +313,13 @@ function EmailsCard() {
   const list = useQuery({
     queryKey: ["api-emails", q, status, page],
     queryFn: () => emailApi.emails({ q: q || undefined, status: status || undefined, limit: PAGE, offset: page * PAGE }),
-    refetchInterval: (query) => (query.state.data?.items.some((m) => m.status === "queued") ? 3000 : 30_000),
+    refetchInterval: (query) => (query.state.data?.items.some((m) => outcome(m)[1] === "Queued" || outcome(m)[1] === "Sending") ? 5000 : 30_000),
   });
   const total = list.data?.total ?? 0;
   const rows = list.data?.items ?? [];
 
   return (
-    <Card title="Sent with the API" subtitle="Every message your apps sent, newest first. Click one for details.">
+    <Card title="Sent with the API" subtitle="Every message your apps sent, newest first. Click one to see what happened to each recipient.">
       <div className="mb-3 flex flex-wrap gap-2.5">
         <div className="w-full sm:w-auto sm:flex-[0_1_280px]">
           <label className="sr-only" htmlFor="api-search">Search by recipient or subject</label>
@@ -292,7 +330,7 @@ function EmailsCard() {
           <Select label="Filter by status" hideLabel value={status} onChange={(e) => { setStatus(e.target.value); setPage(0); }}>
             <option value="">Any status</option>
             <option value="queued">Queued</option>
-            <option value="sent">Sent</option>
+            <option value="sent">Sent (see delivery)</option>
             <option value="failed">Failed</option>
           </Select>
         </div>
@@ -310,7 +348,7 @@ function EmailsCard() {
                 </span>
                 <span className="block text-[12.5px] text-muted">{timeAgo(m.created_at)}</span>
               </span>
-              <EmailStatus status={m.status} />
+              <EmailStatus email={m} />
             </button>
           </li>
         ))}
@@ -332,7 +370,7 @@ function EmailsCard() {
                   <button type="button" className="max-w-full truncate bg-transparent p-0 text-left font-semibold text-text"
                     onClick={(e) => { e.stopPropagation(); setOpen(m); }}>{m.subject}</button>
                 </td>
-                <td><EmailStatus status={m.status} /></td>
+                <td><EmailStatus email={m} /></td>
                 <td className="text-right text-muted">{timeAgo(m.created_at)}</td>
               </tr>
             ))}
@@ -358,23 +396,54 @@ function EmailsCard() {
   );
 }
 
+const EVENT_LABEL: Record<string, [Tone, string]> = {
+  delivered: ["ok", "Delivered"], bounced: ["danger", "Bounced"], deferred: ["warn", "Delayed, still trying"],
+  complained: ["danger", "Spam report"], suppressed: ["neutral", "Skipped: suppressed"],
+};
+
 function EmailDialog({ email, onClose }: { email: ApiEmail | null; onClose: () => void }) {
+  const detail = useQuery({
+    queryKey: ["api-email", email?.id], queryFn: () => emailApi.email(email!.id), enabled: !!email,
+    refetchInterval: (q) => (q.state.data && ["Queued", "Sending"].includes(outcome(q.state.data)[1]) ? 5000 : false),
+  });
   if (!email) return null;
+  const m = detail.data ?? email;
+  const events = detail.data?.events ?? [];
+  const latest = new Map<string, (typeof events)[number]>();
+  for (const e of events) latest.set(e.recipient, e);
+  const people = [...new Set([...m.to, ...m.cc, ...m.bcc, ...(m.suppressed ?? [])])];
   const rows: [string, string][] = [
-    ["From", email.from_name ? `${email.from_name} <${email.from_email}>` : email.from_email],
-    ["To", email.to.join(", ")],
-    ...(email.cc.length ? [["Cc", email.cc.join(", ")] as [string, string]] : []),
-    ...(email.bcc.length ? [["Bcc", email.bcc.join(", ")] as [string, string]] : []),
-    ...(email.reply_to ? [["Reply-To", email.reply_to] as [string, string]] : []),
-    ["Accepted", new Date(email.created_at).toLocaleString()],
-    ...(email.sent_at ? [["Handed to mail server", new Date(email.sent_at).toLocaleString()] as [string, string]] : []),
-    ...(email.tags.length ? [["Tags", email.tags.join(", ")] as [string, string]] : []),
-    ["Message id", email.id],
+    ["From", m.from_name ? `${m.from_name} <${m.from_email}>` : m.from_email],
+    ...(m.reply_to ? [["Reply-To", m.reply_to] as [string, string]] : []),
+    ["Accepted", new Date(m.created_at).toLocaleString()],
+    ...(m.sent_at ? [["Handed to mail server", new Date(m.sent_at).toLocaleString()] as [string, string]] : []),
+    ...(m.tags.length ? [["Tags", m.tags.join(", ")] as [string, string]] : []),
+    ["Message id", m.id],
   ];
   return (
-    <Dialog open onClose={onClose} title={email.subject}>
-      <div className="mb-3"><EmailStatus status={email.status} /></div>
-      {email.error && <InlineAlert title="Why it failed">{email.error}</InlineAlert>}
+    <Dialog open onClose={onClose} title={m.subject}>
+      <div className="mb-3"><EmailStatus email={m} /></div>
+      {m.error && <InlineAlert title="Why it failed">{m.error}</InlineAlert>}
+      <h3 className="mb-1 mt-0 text-[13.5px] font-semibold text-muted">Recipients</h3>
+      <ul className="m-0 mb-3 list-none rounded-xl border border-border p-0">
+        {people.map((r) => {
+          const e = latest.get(r.toLowerCase());
+          const [tone, label] = e ? EVENT_LABEL[e.type] ?? ["neutral", e.type]
+            : m.status === "sent" ? ["info", "Waiting for the receiving server"] as [Tone, string]
+            : ["neutral", m.status === "failed" ? "Not sent" : "Queued"] as [Tone, string];
+          return (
+            <li key={r} className="border-t border-border px-3 py-2 first:border-t-0">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="break-all font-mono text-[13px]">{r}</span>
+                <StatusChip tone={tone} label={label} dot={false} />
+              </div>
+              {e?.detail && e.type !== "delivered" && (
+                <div className="mt-1 text-[12.5px] text-muted">{e.status_code ? `${e.status_code} · ` : ""}{e.detail}</div>
+              )}
+            </li>
+          );
+        })}
+      </ul>
       <dl className="m-0 text-[14px]">
         {rows.map(([k, v]) => (
           <div key={k} className="flex gap-3 border-t border-border py-2">

@@ -51,12 +51,20 @@ class Settings(BaseSettings):
     api_smtp_user: str = ""
     api_smtp_pass: str = ""
     api_smtp_tls: bool | None = None
+    # Envelope sender domain for API mail: delivery reports and bounces come back to b+<id>@ this domain,
+    # which Postfix hands to the bounce receiver. Empty means bounces.<platform_domain>.
+    api_bounce_domain: str = ""
+    bounce_listen_port: int = 2525
 
     sentry_dsn: str | None = None
 
     @property
     def is_prod(self) -> bool:
         return self.env == "prod"
+
+    @property
+    def bounce_domain(self) -> str:
+        return (self.api_bounce_domain or f"bounces.{self.platform_domain}").lower()
 
     @property
     def webmail(self) -> str:

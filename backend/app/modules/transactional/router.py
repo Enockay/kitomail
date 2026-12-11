@@ -12,7 +12,25 @@ from app.modules.accounts.models import Account
 from app.modules.billing.service import account_plan
 
 from . import service
-from .schemas import ApiKeyCreated, ApiKeyIn, ApiKeyOut, ApiKeyPatch, EmailList, EmailOut, Usage
+from .schemas import (
+    ApiKeyCreated,
+    ApiKeyIn,
+    ApiKeyOut,
+    ApiKeyPatch,
+    EmailDetail,
+    EmailList,
+    EmailOut,
+    EventOut,
+    SuppressionIn,
+    SuppressionList,
+    SuppressionOut,
+    Usage,
+    WebhookCreated,
+    WebhookIn,
+    WebhookOut,
+    WebhookPatch,
+    WebhookTest,
+)
 
 router = APIRouter(tags=["email-api"])
 Admin = Annotated[AccountContext, Depends(require_role("owner", "admin"))]
@@ -53,9 +71,16 @@ async def list_emails(ctx: CurrentAccount, db: DB, status: str | None = None,
     return EmailList(items=[EmailOut.model_validate(m) for m in rows], total=total)
 
 
-@router.get("/api-emails/{message_id}", response_model=EmailOut)
-async def get_email(message_id: uuid.UUID, ctx: CurrentAccount, db: DB) -> EmailOut:
-    return EmailOut.model_validate(await service.get_message(db, ctx.account_id, message_id))
+@router.get("/api-emails/{message_id}", response_model=EmailDetail)
+async def get_email(message_id: uuid.UUID, ctx: CurrentAccount, db: DB) -> EmailDetail:
+    return await email_detail(db, ctx.account_id, message_id)
+
+
+async def email_detail(db: DB, account_id: uuid.UUID, message_id: uuid.UUID) -> EmailDetail:
+    m = await service.get_message(db, account_id, message_id)
+    events = await service.message_events(db, account_id, m.id)
+    return EmailDetail(**EmailOut.model_validate(m).model_dump(),
+                       events=[EventOut.model_validate(e) for e in events])
 
 
 @router.get("/api-usage", response_model=Usage)
@@ -65,3 +90,59 @@ async def get_usage(ctx: CurrentAccount, db: DB) -> Usage:
         raise NotFound("Account not found.")
     plan = await account_plan(db, ctx.account_id)
     return Usage(**await service.usage(db, account, plan))
+
+
+# ---- Suppression list ----------------------------------------------------------------------------------
+
+@router.get("/api-suppressions", response_model=SuppressionList)
+async def list_suppressions(ctx: CurrentAccount, db: DB, q: Annotated[str | None, Query(max_length=120)] = None,
+                            reason: str | None = None, limit: Annotated[int, Query(ge=1, le=100)] = 50,
+                            offset: Annotated[int, Query(ge=0)] = 0) -> SuppressionList:
+    rows, total = await service.list_suppressions(db, ctx.account_id, q, reason, limit, offset)
+    return SuppressionList(items=[SuppressionOut.model_validate(r) for r in rows], total=total)
+
+
+@router.post("/api-suppressions", response_model=SuppressionOut, status_code=status.HTTP_201_CREATED)
+async def add_suppression(body: SuppressionIn, request: Request, ctx: Admin, db: DB) -> SuppressionOut:
+    return SuppressionOut.model_validate(await service.add_suppression(db, ctx.account_id, body.email,
+                                                                       ctx.actor(request)))
+
+
+@router.delete("/api-suppressions/{email}", status_code=status.HTTP_204_NO_CONTENT)
+async def remove_suppression(email: str, request: Request, ctx: Admin, db: DB) -> None:
+    await service.remove_suppression(db, ctx.account_id, email, ctx.actor(request))
+
+
+# ---- Webhooks ------------------------------------------------------------------------------------------
+
+@router.get("/api-webhooks", response_model=list[WebhookOut])
+async def list_webhooks(ctx: Admin, db: DB) -> list[WebhookOut]:
+    return [WebhookOut.model_validate(h) for h in await service.list_webhooks(db, ctx.account_id)]
+
+
+@router.post("/api-webhooks", response_model=WebhookCreated, status_code=status.HTTP_201_CREATED)
+async def create_webhook(body: WebhookIn, request: Request, ctx: Admin, db: DB) -> WebhookCreated:
+    # Webhooks carry recipients and subjects to the URL: as sensitive as a key.
+    await service.confirm_password(ctx.user, body.password)
+    hook = await service.create_webhook(db, ctx.account_id, body.url, body.events, ctx.actor(request))
+    return WebhookCreated(**WebhookOut.model_validate(hook).model_dump(), secret=hook.secret)
+
+
+@router.patch("/api-webhooks/{hook_id}", response_model=WebhookOut)
+async def update_webhook(hook_id: uuid.UUID, body: WebhookPatch, request: Request, ctx: Admin,
+                         db: DB) -> WebhookOut:
+    if body.url is not None:
+        await service.confirm_password(ctx.user, body.password)
+    return WebhookOut.model_validate(await service.update_webhook(
+        db, ctx.account_id, hook_id, body.url, body.events, body.active, ctx.actor(request)))
+
+
+@router.delete("/api-webhooks/{hook_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_webhook(hook_id: uuid.UUID, request: Request, ctx: Admin, db: DB) -> None:
+    await service.delete_webhook(db, ctx.account_id, hook_id, ctx.actor(request))
+
+
+@router.post("/api-webhooks/{hook_id}/test", response_model=WebhookTest)
+async def test_webhook(hook_id: uuid.UUID, ctx: Admin, db: DB) -> WebhookTest:
+    code, error = await service.test_webhook(db, ctx.account_id, hook_id)
+    return WebhookTest(ok=error is None, status=code, error=error)

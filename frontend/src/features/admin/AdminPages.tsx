@@ -599,7 +599,43 @@ export function AdminSendingPage() {
         )}
         {resume.isError && <p className="mt-2 text-[14px] text-danger">{errorMessage(resume.error)}</p>}
       </Card>
+      <ApiPausedCard />
     </>
+  );
+}
+
+function ApiPausedCard() {
+  const qc = useQueryClient();
+  const list = useQuery({ queryKey: ["admin", "api-paused"], queryFn: adminApi.apiPaused });
+  const resume = useMutation({
+    mutationFn: adminApi.resumeApi,
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["admin", "api-paused"] }),
+  });
+  const items = list.data ?? [];
+  const pct = (n: number, of: number) => (of ? `${Math.round((n / of) * 100)}%` : "0%");
+  return (
+    <Card title="Email API" subtitle="Accounts whose API sending stopped for too many bounces or spam reports. Talk to the customer before resuming.">
+      {list.isLoading ? <p className="text-muted">Loading…</p> : items.length === 0 ? (
+        <EmptyState title="No paused accounts" body="Over 10% bounces, or 0.5% spam reports, in 7 days pauses an account's API sending." />
+      ) : (
+        <ul className="m-0 list-none divide-y divide-border p-0">
+          {items.map((a) => (
+            <li key={a.account_id} className="flex flex-wrap items-center justify-between gap-3 py-3.5">
+              <div className="min-w-0">
+                <Link to={`/admin/customers/${a.account_id}`} className="text-[14.5px] font-semibold">{a.account_name}</Link>
+                <div className="text-[13.5px] text-muted">paused {timeAgo(a.paused_at)}{a.reason ? ` · ${a.reason}` : ""}</div>
+                <div className="text-[13px] text-muted">
+                  Last 7 days: {a.sent_7d} sent · {a.bounced_7d} bounced ({pct(a.bounced_7d, a.sent_7d)}) · {a.complained_7d} spam reports
+                </div>
+              </div>
+              <Button variant="secondary" loading={resume.isPending && resume.variables === a.account_id}
+                onClick={() => resume.mutate(a.account_id)}>Resume API sending</Button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {resume.isError && <p className="mt-2 text-[14px] text-danger">{errorMessage(resume.error)}</p>}
+    </Card>
   );
 }
 

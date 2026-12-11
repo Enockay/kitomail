@@ -48,6 +48,13 @@ class DkimKeyStore:
         return DkimKey(selector=selector.lower(), algo=f"rsa-{key.key_size}",
                        public_txt=f"v=DKIM1; k=rsa; p={base64.b64encode(public_der).decode()}")
 
+    def read(self, domain: str, selector: str) -> bytes | None:
+        """The private key (PEM) to sign with, or None if this domain has none yet."""
+        try:
+            return self._path(domain, selector).read_bytes()
+        except (OSError, ProviderError):
+            return None
+
     def remove_domain(self, domain: str) -> None:
         folder = self._path(domain, "x").parent
         shutil.rmtree(folder, ignore_errors=True)

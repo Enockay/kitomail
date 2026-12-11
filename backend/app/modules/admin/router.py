@@ -192,6 +192,17 @@ async def resume(mailbox_id: uuid.UUID, request: Request, ctx: PlatformAdmin, db
     return Response(status_code=204)
 
 
+@router.get("/sending/api-paused", response_model=list[s.ApiPausedAccount])
+async def api_paused(ctx: PlatformAdmin, db: DB) -> list[s.ApiPausedAccount]:
+    return await service.api_paused_accounts(db)
+
+
+@router.post("/sending/api/{account_id}/resume", status_code=204)
+async def resume_api(account_id: uuid.UUID, request: Request, ctx: PlatformAdmin, db: DB) -> Response:
+    await service.resume_api(db, account_id, _on(ctx, request, account_id))
+    return Response(status_code=204)
+
+
 @router.get("/activity", response_model=list[s.AdminActivity])
 async def activity(ctx: PlatformAdmin, db: DB, limit: int = Query(100, ge=1, le=500)) -> list[s.AdminActivity]:
     return await service.activity(db, limit)

@@ -20,6 +20,15 @@ virtual_alias_maps = pgsql:/etc/postfix/pgsql/virtual-alias-maps.cf
 # Delivery handed off to Dovecot via LMTP; Dovecot resolves the actual Maildir path.
 virtual_transport = lmtp:unix:private/dovecot-lmtp
 
+# --- Email API delivery reports ---
+# API mail is sent from b+<id>.<sig>@${BOUNCE_DOMAIN}. Bounces, our own delivery notices and spam complaints
+# for that domain are passed to the platform's bounce receiver. If it is down, they wait in the queue.
+relay_domains = ${BOUNCE_DOMAIN}
+relay_recipient_maps = regexp:/etc/postfix/bounce-recipients.regexp
+transport_maps = inline:{ ${BOUNCE_DOMAIN}=smtp:${BOUNCE_RECEIVER} }
+# The receiver's name comes from Docker's DNS.
+smtp_host_lookup = dns, native
+
 # --- SASL auth for authenticated client submission (587/465), delegated to Dovecot ---
 smtpd_sasl_type = dovecot
 smtpd_sasl_path = private/auth

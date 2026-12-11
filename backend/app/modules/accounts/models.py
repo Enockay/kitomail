@@ -30,6 +30,9 @@ class Account(Base, IdMixin, TimestampMixin):
     currency: Mapped[str] = mapped_column(String(3), default="KES")
     billing_email: Mapped[str | None] = mapped_column(CITEXT)
     closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Email API sending stopped by us (too many bounces or complaints). Staff resume it.
+    api_paused_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    api_paused_reason: Mapped[str | None] = mapped_column(String(300))
 
     __table_args__ = (CheckConstraint(_in("status", ACCOUNT_STATUSES), name="status"),)
 

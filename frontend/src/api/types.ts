@@ -1262,6 +1262,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/sending/api-paused": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Api Paused */
+        get: operations["api_paused_api_v1_admin_sending_api_paused_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/sending/api/{account_id}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Resume Api */
+        post: operations["resume_api_api_v1_admin_sending_api__account_id__resume_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/activity": {
         parameters: {
             query?: never;
@@ -1380,6 +1414,94 @@ export interface paths {
         get: operations["get_usage_api_v1_api_usage_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/api-suppressions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Suppressions */
+        get: operations["list_suppressions_api_v1_api_suppressions_get"];
+        put?: never;
+        /** Add Suppression */
+        post: operations["add_suppression_api_v1_api_suppressions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/api-suppressions/{email}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove Suppression */
+        delete: operations["remove_suppression_api_v1_api_suppressions__email__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/api-webhooks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Webhooks */
+        get: operations["list_webhooks_api_v1_api_webhooks_get"];
+        put?: never;
+        /** Create Webhook */
+        post: operations["create_webhook_api_v1_api_webhooks_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/api-webhooks/{hook_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Webhook */
+        delete: operations["delete_webhook_api_v1_api_webhooks__hook_id__delete"];
+        options?: never;
+        head?: never;
+        /** Update Webhook */
+        patch: operations["update_webhook_api_v1_api_webhooks__hook_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/api-webhooks/{hook_id}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Test Webhook */
+        post: operations["test_webhook_api_v1_api_webhooks__hook_id__test_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1924,6 +2046,29 @@ export interface components {
              */
             password?: string | null;
         };
+        /** ApiPausedAccount */
+        ApiPausedAccount: {
+            /**
+             * Account Id
+             * Format: uuid
+             */
+            account_id: string;
+            /** Account Name */
+            account_name: string;
+            /**
+             * Paused At
+             * Format: date-time
+             */
+            paused_at: string;
+            /** Reason */
+            reason: string | null;
+            /** Sent 7D */
+            sent_7d: number;
+            /** Bounced 7D */
+            bounced_7d: number;
+            /** Complained 7D */
+            complained_7d: number;
+        };
         /** ApproveIn */
         ApproveIn: {
             /**
@@ -2172,18 +2317,8 @@ export interface components {
              */
             created_at: string;
         };
-        /** EmailList */
-        EmailList: {
-            /** Items */
-            items: components["schemas"]["EmailOut"][];
-            /** Total */
-            total: number;
-        };
-        /**
-         * EmailOut
-         * @description A message as it appears in your logs.
-         */
-        EmailOut: {
+        /** EmailDetail */
+        EmailDetail: {
             /**
              * Id
              * Format: uuid
@@ -2191,7 +2326,7 @@ export interface components {
             id: string;
             /**
              * Status
-             * @description queued: accepted, waiting to be handed to the mail server. sent: accepted by our mail server for delivery. failed: could not be sent.
+             * @description queued: accepted, waiting to be handed to the mail server. sent: our mail server has it and is delivering it. failed: could not be sent. What happened to each recipient after that is in delivered, bounced, complained and the email's events.
              */
             status: string;
             /** From Email */
@@ -2223,8 +2358,138 @@ export interface components {
             created_at: string;
             /** Sent At */
             sent_at: string | null;
+            /**
+             * Delivered
+             * @description Recipients whose mail server accepted the email.
+             * @default 0
+             */
+            delivered: number;
+            /**
+             * Bounced
+             * @description Recipients whose mail server refused it.
+             * @default 0
+             */
+            bounced: number;
+            /**
+             * Complained
+             * @description Recipients who marked it as spam.
+             * @default 0
+             */
+            complained: number;
+            /**
+             * Suppressed
+             * @description Recipients left out: on your suppression list.
+             */
+            suppressed?: string[];
             /** Api Key Id */
             api_key_id?: string | null;
+            /**
+             * Events
+             * @description What happened to each recipient, oldest first.
+             */
+            events?: components["schemas"]["EventOut"][];
+        };
+        /** EmailList */
+        EmailList: {
+            /** Items */
+            items: components["schemas"]["EmailOut"][];
+            /** Total */
+            total: number;
+        };
+        /**
+         * EmailOut
+         * @description A message as it appears in your logs.
+         */
+        EmailOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Status
+             * @description queued: accepted, waiting to be handed to the mail server. sent: our mail server has it and is delivering it. failed: could not be sent. What happened to each recipient after that is in delivered, bounced, complained and the email's events.
+             */
+            status: string;
+            /** From Email */
+            from_email: string;
+            /** From Name */
+            from_name: string | null;
+            /** To */
+            to: string[];
+            /** Cc */
+            cc: string[];
+            /** Bcc */
+            bcc: string[];
+            /** Reply To */
+            reply_to: string | null;
+            /** Subject */
+            subject: string;
+            /** Tags */
+            tags: string[];
+            /** Recipients */
+            recipients: number;
+            /** Size Bytes */
+            size_bytes: number;
+            /** Error */
+            error: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Sent At */
+            sent_at: string | null;
+            /**
+             * Delivered
+             * @description Recipients whose mail server accepted the email.
+             * @default 0
+             */
+            delivered: number;
+            /**
+             * Bounced
+             * @description Recipients whose mail server refused it.
+             * @default 0
+             */
+            bounced: number;
+            /**
+             * Complained
+             * @description Recipients who marked it as spam.
+             * @default 0
+             */
+            complained: number;
+            /**
+             * Suppressed
+             * @description Recipients left out: on your suppression list.
+             */
+            suppressed?: string[];
+            /** Api Key Id */
+            api_key_id?: string | null;
+        };
+        /** EventOut */
+        EventOut: {
+            /** Recipient */
+            recipient: string;
+            /**
+             * Type
+             * @description delivered, bounced, deferred (still trying), complained or suppressed.
+             */
+            type: string;
+            /**
+             * Status Code
+             * @description The receiving server's status, like 5.1.1.
+             */
+            status_code?: string | null;
+            /**
+             * Detail
+             * @description The receiving server's message.
+             */
+            detail?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
         };
         /** ForgotPasswordIn */
         ForgotPasswordIn: {
@@ -2806,6 +3071,43 @@ export interface components {
             /** Show Prices */
             show_prices: boolean;
         };
+        /** SuppressionIn */
+        SuppressionIn: {
+            /**
+             * Email
+             * @example old.customer@example.com
+             */
+            email: string;
+        };
+        /** SuppressionList */
+        SuppressionList: {
+            /** Items */
+            items: components["schemas"]["SuppressionOut"][];
+            /** Total */
+            total: number;
+        };
+        /** SuppressionOut */
+        SuppressionOut: {
+            /** Email */
+            email: string;
+            /**
+             * Reason
+             * @description bounce, complaint or manual.
+             */
+            reason: string;
+            /** Detail */
+            detail: string | null;
+            /**
+             * Message Id
+             * @description The email that bounced or was reported.
+             */
+            message_id?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
         /** SuspendIn */
         SuspendIn: {
             /** Reason */
@@ -2852,6 +3154,14 @@ export interface components {
              * Format: date-time
              */
             resets_at: string;
+            /**
+             * Paused
+             * @description True when we stopped API sending for too many bounces or complaints.
+             * @default false
+             */
+            paused: boolean;
+            /** Paused Reason */
+            paused_reason?: string | null;
         };
         /** UsageOut */
         UsageOut: {
@@ -2883,6 +3193,106 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /** WebhookCreated */
+        WebhookCreated: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Url */
+            url: string;
+            /** Events */
+            events: string[];
+            /** Active */
+            active: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Last Success At */
+            last_success_at: string | null;
+            /** Last Error */
+            last_error: string | null;
+            /** Last Error At */
+            last_error_at: string | null;
+            /** Failures */
+            failures: number;
+            /**
+             * Secret
+             * @description Check every request's KitoMail-Signature with it. Shown once.
+             */
+            secret: string;
+        };
+        /** WebhookIn */
+        WebhookIn: {
+            /**
+             * Url
+             * @example https://shop.example.com/hooks/kitomail
+             */
+            url: string;
+            /**
+             * Events
+             * @description Any of: email.sent, email.delivered, email.bounced, email.complained, email.failed
+             */
+            events: string[];
+            /**
+             * Password
+             * @description Your KitoMail password, to confirm it is you.
+             */
+            password: string;
+        };
+        /** WebhookOut */
+        WebhookOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Url */
+            url: string;
+            /** Events */
+            events: string[];
+            /** Active */
+            active: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Last Success At */
+            last_success_at: string | null;
+            /** Last Error */
+            last_error: string | null;
+            /** Last Error At */
+            last_error_at: string | null;
+            /** Failures */
+            failures: number;
+        };
+        /** WebhookPatch */
+        WebhookPatch: {
+            /** Url */
+            url?: string | null;
+            /** Events */
+            events?: string[] | null;
+            /** Active */
+            active?: boolean | null;
+            /**
+             * Password
+             * @description Required to change the url.
+             */
+            password?: string | null;
+        };
+        /** WebhookTest */
+        WebhookTest: {
+            /** Ok */
+            ok: boolean;
+            /** Status */
+            status?: number | null;
+            /** Error */
+            error?: string | null;
         };
     };
     responses: never;
@@ -5602,6 +6012,68 @@ export interface operations {
             };
         };
     };
+    api_paused_api_v1_admin_sending_api_paused_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiPausedAccount"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    resume_api_api_v1_admin_sending_api__account_id__resume_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                account_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     activity_api_v1_admin_activity_get: {
         parameters: {
             query?: {
@@ -5852,7 +6324,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["EmailOut"];
+                    "application/json": components["schemas"]["EmailDetail"];
                 };
             };
             /** @description Validation Error */
@@ -5885,6 +6357,283 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Usage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_suppressions_api_v1_api_suppressions_get: {
+        parameters: {
+            query?: {
+                q?: string | null;
+                reason?: string | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: {
+                "x-account-id"?: string | null;
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuppressionList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_suppression_api_v1_api_suppressions_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-account-id"?: string | null;
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SuppressionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuppressionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_suppression_api_v1_api_suppressions__email__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-account-id"?: string | null;
+                authorization?: string | null;
+            };
+            path: {
+                email: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_webhooks_api_v1_api_webhooks_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-account-id"?: string | null;
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_webhook_api_v1_api_webhooks_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-account-id"?: string | null;
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WebhookIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookCreated"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_webhook_api_v1_api_webhooks__hook_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-account-id"?: string | null;
+                authorization?: string | null;
+            };
+            path: {
+                hook_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_webhook_api_v1_api_webhooks__hook_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-account-id"?: string | null;
+                authorization?: string | null;
+            };
+            path: {
+                hook_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WebhookPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    test_webhook_api_v1_api_webhooks__hook_id__test_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-account-id"?: string | null;
+                authorization?: string | null;
+            };
+            path: {
+                hook_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookTest"];
                 };
             };
             /** @description Validation Error */

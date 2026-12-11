@@ -4,7 +4,7 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, Integer, String, Text, func
+from sqlalchemy import Boolean, CheckConstraint, DateTime, ForeignKey, Index, Integer, String, Text, func
 from sqlalchemy.dialects.postgresql import ARRAY, CITEXT, JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -12,6 +12,10 @@ from app.db.base import Base
 from app.db.mixins import AccountScopedMixin, IdMixin
 
 MESSAGE_STATUSES = ("queued", "sent", "failed")
+# What happened to one recipient after our mail server took the message.
+EVENT_TYPES = ("delivered", "bounced", "deferred", "complained", "suppressed")
+SUPPRESSION_REASONS = ("bounce", "complaint", "manual")
+WEBHOOK_EVENTS = ("email.sent", "email.delivered", "email.bounced", "email.complained", "email.failed")
 
 
 class ApiKey(Base, IdMixin):
@@ -58,6 +62,12 @@ class ApiMessage(Base, IdMixin, AccountScopedMixin):
     idempotency_key: Mapped[str | None] = mapped_column(String(200))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), index=True)
     sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Per-recipient outcomes, counted as reports come back (details in api_events).
+    delivered: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    bounced: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    complained: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    # Recipients left out because they are on the account's suppression list.
+    suppressed: Mapped[list[str]] = mapped_column(JSONB, default=list, server_default="[]")
 
     __table_args__ = (
         CheckConstraint("status in ('queued','sent','failed')", name="status"),
@@ -65,3 +75,51 @@ class ApiMessage(Base, IdMixin, AccountScopedMixin):
               postgresql_where="idempotency_key IS NOT NULL"),
         Index("ix_api_messages_account_created", "account_id", "created_at"),
     )
+
+
+class ApiEvent(Base, IdMixin, AccountScopedMixin):
+    """One thing that happened to one recipient: delivered, bounced, complained, deferred or suppressed."""
+    __tablename__ = "api_events"
+
+    message_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("api_messages.id", ondelete="CASCADE"), index=True)
+    recipient: Mapped[str] = mapped_column(CITEXT)
+    type: Mapped[str] = mapped_column(String(12))
+    status_code: Mapped[str | None] = mapped_column(String(16))     # enhanced status, e.g. 5.1.1
+    detail: Mapped[str | None] = mapped_column(Text)                # the receiving server's words
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    __table_args__ = (
+        CheckConstraint("type in ('delivered','bounced','deferred','complained','suppressed')", name="type"),
+        Index("ix_api_events_account_created", "account_id", "created_at"),
+    )
+
+
+class ApiSuppression(Base, IdMixin, AccountScopedMixin):
+    """Addresses this account's API mail skips: hard bounces, complaints, and ones added by hand."""
+    __tablename__ = "api_suppressions"
+
+    email: Mapped[str] = mapped_column(CITEXT)
+    reason: Mapped[str] = mapped_column(String(10))
+    detail: Mapped[str | None] = mapped_column(Text)
+    message_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("api_messages.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    __table_args__ = (
+        CheckConstraint("reason in ('bounce','complaint','manual')", name="reason"),
+        Index("uq_api_suppressions_email", "account_id", "email", unique=True),
+    )
+
+
+class ApiWebhook(Base, IdMixin, AccountScopedMixin):
+    """An HTTPS endpoint of the customer's that we POST signed events to."""
+    __tablename__ = "api_webhooks"
+
+    url: Mapped[str] = mapped_column(String(500))
+    secret: Mapped[str] = mapped_column(String(80))                 # whsec_...; signs every delivery
+    events: Mapped[list[str]] = mapped_column(ARRAY(Text))
+    active: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    last_success_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_error: Mapped[str | None] = mapped_column(Text)
+    last_error_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    failures: Mapped[int] = mapped_column(Integer, default=0, server_default="0")   # in a row

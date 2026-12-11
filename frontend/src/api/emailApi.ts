@@ -6,6 +6,19 @@ export type ApiKeyCreated = Schema<"ApiKeyCreated">;
 export type ApiEmail = Schema<"EmailOut">;
 export type ApiEmailList = Schema<"EmailList">;
 export type ApiUsage = Schema<"Usage">;
+export type ApiEmailDetail = Schema<"EmailDetail">;
+export type ApiEvent = Schema<"EventOut">;
+export type Suppression = Schema<"SuppressionOut">;
+export type Webhook = Schema<"WebhookOut">;
+export type WebhookCreated = Schema<"WebhookCreated">;
+
+export const WEBHOOK_EVENTS: [string, string][] = [
+  ["email.delivered", "Delivered: the recipient's server accepted it"],
+  ["email.bounced", "Bounced: the recipient's server refused it"],
+  ["email.complained", "Spam report: the recipient marked it as spam"],
+  ["email.sent", "Sent: our mail server took it"],
+  ["email.failed", "Failed: it could not be sent at all"],
+];
 
 /** Where customers' apps call the API from. */
 export const API_BASE = "https://api.kitomailer.com/v1";
@@ -17,6 +30,15 @@ export const emailApi = {
   revokeKey: (id: string) => api.delete<ApiKey>(`/api-keys/${id}`).then((r) => r.data),
   emails: (params: { status?: string; q?: string; limit?: number; offset?: number }) =>
     api.get<ApiEmailList>("/api-emails", { params }).then((r) => r.data),
-  email: (id: string) => api.get<ApiEmail>(`/api-emails/${id}`).then((r) => r.data),
+  email: (id: string) => api.get<ApiEmailDetail>(`/api-emails/${id}`).then((r) => r.data),
   usage: () => api.get<ApiUsage>("/api-usage").then((r) => r.data),
+  suppressions: (params: { q?: string; reason?: string; limit?: number; offset?: number }) =>
+    api.get<Schema<"SuppressionList">>("/api-suppressions", { params }).then((r) => r.data),
+  suppress: (email: string) => api.post<Suppression>("/api-suppressions", { email }).then((r) => r.data),
+  unsuppress: (email: string) => api.delete(`/api-suppressions/${encodeURIComponent(email)}`),
+  webhooks: () => api.get<Webhook[]>("/api-webhooks").then((r) => r.data),
+  createWebhook: (b: Schema<"WebhookIn">) => api.post<WebhookCreated>("/api-webhooks", b).then((r) => r.data),
+  updateWebhook: (id: string, b: Schema<"WebhookPatch">) => api.patch<Webhook>(`/api-webhooks/${id}`, b).then((r) => r.data),
+  deleteWebhook: (id: string) => api.delete(`/api-webhooks/${id}`),
+  testWebhook: (id: string) => api.post<Schema<"WebhookTest">>(`/api-webhooks/${id}/test`).then((r) => r.data),
 };

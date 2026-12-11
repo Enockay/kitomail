@@ -32,6 +32,7 @@ from app.modules.mailboxes import service as mailboxes_service
 from app.modules.mailboxes.models import Mailbox
 from app.modules.mailboxes.schemas import MailboxPatch
 from app.modules.outbox.service import publish
+from app.modules.transactional import tracking
 
 from . import schemas as s
 from .models import AdminNote, Setting
@@ -677,6 +678,31 @@ async def resume_mailbox(db: AsyncSession, mailbox_id: uuid.UUID, actor: Actor) 
         raise NotFound("Mailbox not found.")
     await abuse.resume(db, mb.account_id, mb.id, Actor(type=actor.type, id=actor.id, account_id=mb.account_id,
                                                        ip=actor.ip, user_agent=actor.user_agent))
+
+
+async def api_paused_accounts(db: AsyncSession) -> list[s.ApiPausedAccount]:
+    """Accounts whose Email API sending we stopped, with the numbers that tripped it."""
+    accounts = (await db.scalars(select(Account).where(Account.api_paused_at.is_not(None))
+                                 .order_by(Account.api_paused_at.desc()))).all()
+    out = []
+    for a in accounts:
+        assert a.api_paused_at is not None
+        sent, bounced, complained = await db.run_sync(tracking.rates, a.id)
+        out.append(s.ApiPausedAccount(account_id=a.id, account_name=a.name, paused_at=a.api_paused_at,
+                                      reason=a.api_paused_reason, sent_7d=sent, bounced_7d=bounced,
+                                      complained_7d=complained))
+    return out
+
+
+async def resume_api(db: AsyncSession, account_id: uuid.UUID, actor: Actor) -> None:
+    account = await db.get(Account, account_id)
+    if account is None:
+        raise NotFound("Account not found.")
+    if account.api_paused_at is None:
+        return
+    reason = account.api_paused_reason
+    account.api_paused_at = account.api_paused_reason = None
+    await record(db, actor, "admin.api_resume", "account", account_id, {"was_paused_for": reason})
 
 
 async def activity(db: AsyncSession, limit: int) -> list[s.AdminActivity]:

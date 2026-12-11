@@ -254,6 +254,16 @@ class PausedMailbox(BaseModel):
     reason: str | None
 
 
+class ApiPausedAccount(BaseModel):
+    account_id: uuid.UUID
+    account_name: str
+    paused_at: datetime
+    reason: str | None
+    sent_7d: int
+    bounced_7d: int
+    complained_7d: int
+
+
 class AdminActivity(BaseModel):
     id: int
     created_at: datetime

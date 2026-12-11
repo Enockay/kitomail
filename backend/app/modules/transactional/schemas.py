@@ -6,6 +6,7 @@ from datetime import datetime
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from . import ips
+from .models import WEBHOOK_EVENTS
 
 MAX_RECIPIENTS = 50
 MAX_ATTACHMENTS = 10
@@ -66,6 +67,8 @@ class EmailAccepted(BaseModel):
 
     id: uuid.UUID = Field(description="Use it to look the message up later.")
     status: str
+    suppressed: list[str] = Field(default_factory=list, description=(
+        "Recipients left out because they are on your suppression list (they bounced or complained before)."))
 
 
 class EmailOut(BaseModel):
@@ -74,7 +77,9 @@ class EmailOut(BaseModel):
 
     id: uuid.UUID
     status: str = Field(description="queued: accepted, waiting to be handed to the mail server. "
-                                    "sent: accepted by our mail server for delivery. failed: could not be sent.")
+                                    "sent: our mail server has it and is delivering it. failed: could not be sent. "
+                                    "What happened to each recipient after that is in delivered, bounced, "
+                                    "complained and the email's events.")
     from_email: str
     from_name: str | None
     to: list[str]
@@ -88,7 +93,25 @@ class EmailOut(BaseModel):
     error: str | None
     created_at: datetime
     sent_at: datetime | None
+    delivered: int = Field(0, description="Recipients whose mail server accepted the email.")
+    bounced: int = Field(0, description="Recipients whose mail server refused it.")
+    complained: int = Field(0, description="Recipients who marked it as spam.")
+    suppressed: list[str] = Field(default_factory=list, description="Recipients left out: on your suppression list.")
     api_key_id: uuid.UUID | None = None
+
+
+class EventOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    recipient: str
+    type: str = Field(description="delivered, bounced, deferred (still trying), complained or suppressed.")
+    status_code: str | None = Field(None, description="The receiving server's status, like 5.1.1.")
+    detail: str | None = Field(None, description="The receiving server's message.")
+    created_at: datetime
+
+
+class EmailDetail(EmailOut):
+    events: list[EventOut] = Field(default_factory=list, description="What happened to each recipient, oldest first.")
 
 
 class EmailList(BaseModel):
@@ -106,6 +129,81 @@ class Usage(BaseModel):
     sent_today: int = Field(description="Recipients counted today (UTC).")
     daily_limit: int = Field(description="Your plan's daily limit.")
     resets_at: datetime
+    paused: bool = Field(False, description="True when we stopped API sending for too many bounces or complaints.")
+    paused_reason: str | None = None
+
+
+class SuppressionIn(BaseModel):
+    email: str = Field(max_length=254, examples=["old.customer@example.com"])
+
+
+class SuppressionOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    email: str
+    reason: str = Field(description="bounce, complaint or manual.")
+    detail: str | None
+    message_id: uuid.UUID | None = Field(None, description="The email that bounced or was reported.")
+    created_at: datetime
+
+
+class SuppressionList(BaseModel):
+    items: list[SuppressionOut]
+    total: int
+
+
+def _check_events(v: list[str]) -> list[str]:
+    bad = [e for e in v if e not in WEBHOOK_EVENTS]
+    if bad:
+        raise ValueError(f"Unknown events: {', '.join(bad)}. Use: {', '.join(WEBHOOK_EVENTS)}.")
+    return list(dict.fromkeys(v))
+
+
+class WebhookIn(BaseModel):
+    url: str = Field(max_length=500, examples=["https://shop.example.com/hooks/kitomail"])
+    events: list[str] = Field(min_length=1, description="Any of: " + ", ".join(WEBHOOK_EVENTS))
+    password: str = Field(min_length=1, max_length=256, description="Your KitoMail password, to confirm it is you.")
+
+    @field_validator("events")
+    @classmethod
+    def _events(cls, v: list[str]) -> list[str]:
+        return _check_events(v)
+
+
+class WebhookPatch(BaseModel):
+    url: str | None = Field(None, max_length=500)
+    events: list[str] | None = None
+    active: bool | None = None
+    password: str | None = Field(None, max_length=256, description="Required to change the url.")
+
+    @field_validator("events")
+    @classmethod
+    def _events(cls, v: list[str] | None) -> list[str] | None:
+        return None if v is None else _check_events(v)
+
+
+class WebhookOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    url: str
+    events: list[str]
+    active: bool
+    created_at: datetime
+    last_success_at: datetime | None
+    last_error: str | None
+    last_error_at: datetime | None
+    failures: int
+
+
+class WebhookCreated(WebhookOut):
+    secret: str = Field(description="Check every request's KitoMail-Signature with it. Shown once.")
+
+
+class WebhookTest(BaseModel):
+    ok: bool
+    status: int | None = None
+    error: str | None = None
 
 
 class CallerIp(BaseModel):

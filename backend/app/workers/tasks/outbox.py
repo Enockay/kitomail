@@ -39,6 +39,8 @@ HANDLERS: dict[str, str] = {
     "setup.welcome_requested": "app.workers.tasks.setup.welcome",
     "api_email.queued": "app.workers.tasks.transactional.deliver",
     "api_key.alert": "app.workers.tasks.transactional.key_alert",
+    "api_email.webhook": "app.workers.tasks.transactional.webhook_fanout",
+    "api_email.paused": "app.workers.tasks.transactional.paused_notice",
     "mailbox.sending_paused": "app.workers.tasks.abuse.notify_paused",
     "billing.payment_started": "app.workers.tasks.billing.confirm_payment",
     "billing.payment_succeeded": "app.workers.tasks.billing.send_receipt",

@@ -8,6 +8,7 @@ export type AdminPayment = Schema<"AdminPayment">;
 export type AdminPlan = Schema<"AdminPlan">;
 export type PlansOut = Schema<"PlansOut">;
 export type PausedMailbox = Schema<"PausedMailbox">;
+export type ApiPausedAccount = Schema<"ApiPausedAccount">;
 export type AdminActivity = Schema<"AdminActivity">;
 export type AddTimeIn = Schema<"AddTimeIn">;
 export type PlanPatch = Schema<"PlanPatch">;
@@ -57,6 +58,8 @@ export const adminApi = {
   recheck: (reference: string) => api.post(`/admin/payments/${reference}/check`),
   paused: () => d(api.get<PausedMailbox[]>("/admin/sending/paused")),
   resume: (mailboxId: string) => api.post(`/admin/sending/${mailboxId}/resume`),
+  apiPaused: () => d(api.get<ApiPausedAccount[]>("/admin/sending/api-paused")),
+  resumeApi: (accountId: string) => api.post(`/admin/sending/api/${accountId}/resume`),
   activity: () => d(api.get<AdminActivity[]>("/admin/activity")),
 };
 
@@ -138,6 +141,9 @@ export function describeActivity(action: string, m: Record<string, unknown>): st
         "mailbox.delete": `Deleted mailbox ${what}`, "mailbox.restore": "Restored a mailbox",
         "setup_link.create": "Made a device setup link", "setup_link.revoke": "Revoked a setup link",
         "billing.checkout": "Started a payment", "abuse.resume": "Resumed sending",
+        "api_key.create": "Created an API key", "api_key.update": "Changed an API key", "api_key.revoke": "Revoked an API key",
+        "api_webhook.create": "Added a webhook", "api_webhook.update": "Changed a webhook", "api_webhook.delete": "Removed a webhook",
+        "api_suppression.add": "Suppressed an address", "api_suppression.remove": "Unsuppressed an address",
       };
       return map[action] ?? action.replace(/[._]/g, " ");
     }

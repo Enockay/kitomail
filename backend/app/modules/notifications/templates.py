@@ -319,6 +319,24 @@ def api_key_alert(full_name: str | None, account_name: str, action: str, key_nam
     )
 
 
+def api_sending_paused(full_name: str | None, account_name: str, reason: str, link: str) -> Email:
+    return Email(
+        subject=f"We paused Email API sending for {account_name}",
+        preheader="Too much of your API email bounced or was reported as spam. Your mailboxes are not affected.",
+        heading="Email API sending is paused",
+        greeting=first_name(full_name),
+        paragraphs=[f"{reason} To protect your domains' reputation, and everyone else's on our servers, we paused "
+                    f"sending through the Email API for {account_name}. Your mailboxes send and receive as normal.",
+                    "Addresses that bounced or complained are already on your suppression list, so they will not "
+                    "be mailed again."],
+        steps=["Check where your app gets its addresses: only email people who signed up with you.",
+               "Remove old or bought lists.",
+               "Reply to this email or contact KitoMail support to turn sending back on."],
+        button_text="Open Email API",
+        button_url=link,
+    )
+
+
 def _kes(cents: int, currency: str = "KES") -> str:
     return f"{currency} {cents / 100:,.0f}" if cents % 100 == 0 else f"{currency} {cents / 100:,.2f}"
 

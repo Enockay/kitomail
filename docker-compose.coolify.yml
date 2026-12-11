@@ -88,6 +88,19 @@ services:
       migrate: {condition: service_completed_successfully}
       kitomail-redis: {condition: service_started}
 
+  # Email API delivery reports. Postfix (mail stack) relays mail for bounces.<domain> to kitomail-bounces:2525
+  # on the coolify network: delivery notices, bounces and spam complaints. If it is down, Postfix keeps them.
+  bounces:
+    <<: *backend
+    command: python -m app.modules.transactional.bounce_server
+    networks:
+      default: {}
+      coolify:
+        aliases: [kitomail-bounces]
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+      kitomail-redis: {condition: service_started}
+
   kitomail-redis:
     image: redis:7-alpine
     command: redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy noeviction

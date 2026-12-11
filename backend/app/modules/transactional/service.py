@@ -1,12 +1,15 @@
 """Email API: keys, sending rules and logs. Workers deliver (app/workers/tasks/transactional.py)."""
 
+import asyncio
 import base64
 import binascii
 import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from email.utils import parseaddr
+from urllib.parse import urlsplit
 
+import httpx
 from sqlalchemy import Text, cast, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -23,8 +26,8 @@ from app.modules.billing.periods import GOOD_STANDING
 from app.modules.domains.models import Domain
 from app.modules.outbox.service import publish
 
-from . import events, ips
-from .models import ApiKey, ApiMessage
+from . import events, ips, webhooks
+from .models import ApiEvent, ApiKey, ApiMessage, ApiSuppression, ApiWebhook
 from .schemas import MAX_RECIPIENTS, MAX_TOTAL_BYTES, SendEmail
 
 KEY_PREFIX = "km_live_"
@@ -48,6 +51,14 @@ class IpNotAllowed(AppError):
 
 class WrongPassword(AppError):
     status_code, code = 403, "wrong_password"
+
+
+class SendingPaused(AppError):
+    status_code, code = 403, "sending_paused"
+
+
+class AllSuppressed(AppError):
+    status_code, code = 422, "all_recipients_suppressed"
 
 
 class InvalidSender(AppError):
@@ -182,7 +193,8 @@ async def usage(db: AsyncSession, account: Account, plan: Plan) -> dict:
     start = day_start(now)
     used = await db.scalar(select(func.coalesce(func.sum(ApiMessage.recipients), 0)).where(
         ApiMessage.account_id == account.id, ApiMessage.created_at >= start, ApiMessage.status != "failed")) or 0
-    return {"sent_today": int(used), "daily_limit": plan.api_emails_per_day, "resets_at": start + timedelta(days=1)}
+    return {"sent_today": int(used), "daily_limit": plan.api_emails_per_day, "resets_at": start + timedelta(days=1),
+            "paused": account.api_paused_at is not None, "paused_reason": account.api_paused_reason}
 
 
 # ---- Sending -------------------------------------------------------------------------------------------
@@ -211,6 +223,10 @@ async def send(db: AsyncSession, caller: Caller, body: SendEmail, idempotency_ke
         if existing is not None:
             return existing
 
+    if caller.account.api_paused_at is not None:
+        raise SendingPaused("Email API sending is paused for this account: "
+                            f"{caller.account.api_paused_reason or 'too many bounces or complaints'} "
+                            "Contact KitoMail support to turn it back on.")
     from_name, from_email = _address(body.from_, "from")
     domain_name = from_email.rsplit("@", 1)[1].lower()
     domain = await db.scalar(select(Domain).where(Domain.account_id == account_id, Domain.name == domain_name,
@@ -230,6 +246,17 @@ async def send(db: AsyncSession, caller: Caller, body: SendEmail, idempotency_ke
     bcc = [_address(a, "bcc")[1] for a in body.bcc]
     if not to:
         raise AppError("to: add at least one recipient.", {"field": "to"})
+    if len(set(to + cc + bcc)) > MAX_RECIPIENTS:
+        raise AppError(f"At most {MAX_RECIPIENTS} recipients per email across to, cc and bcc.",
+                       {"recipients": len(set(to + cc + bcc))})
+    blocked = await suppressed_among(db, account_id, to + cc + bcc)
+    if blocked:
+        to, cc, bcc = ([a for a in lst if a.lower() not in blocked] for lst in (to, cc, bcc))
+        if not to + cc + bcc:
+            raise AllSuppressed("Every recipient is on your suppression list (they bounced or reported spam "
+                                "before), so nothing was sent.", {"suppressed": sorted(blocked)})
+        if not to:   # keep a visible recipient: move the first cc/bcc up
+            to = [(cc or bcc).pop(0)]
     recipients = len(set(to + cc + bcc))
     if recipients > MAX_RECIPIENTS:
         raise AppError(f"At most {MAX_RECIPIENTS} recipients per email across to, cc and bcc.",
@@ -260,10 +287,14 @@ async def send(db: AsyncSession, caller: Caller, body: SendEmail, idempotency_ke
                          from_email=from_email, from_name=from_name, to=to, cc=cc, bcc=bcc, reply_to=reply_to,
                          subject=body.subject, tags=[t[:64] for t in body.tags], recipients=recipients,
                          size_bytes=size, status="queued", attempts=0, idempotency_key=idempotency_key,
+                         suppressed=sorted(blocked),
                          content={"html": body.html, "text": body.text, "headers": body.headers,
                                   "attachments": [a.model_dump() for a in body.attachments]})
         db.add(msg)
         await db.flush()
+    for address in sorted(blocked):
+        db.add(ApiEvent(account_id=account_id, message_id=msg.id, recipient=address, type="suppressed",
+                        detail="On your suppression list, so it was left out."))
     await publish(db, events.EMAIL_QUEUED, "api_message", msg.id, {"message_id": str(msg.id)})
     return msg
 
@@ -292,6 +323,135 @@ async def list_messages(db: AsyncSession, account_id: uuid.UUID, status: str | N
     return list(rows), int(total)
 
 
+async def message_events(db: AsyncSession, account_id: uuid.UUID, message_id: uuid.UUID) -> list[ApiEvent]:
+    return list(await db.scalars(select(ApiEvent).where(ApiEvent.account_id == account_id,
+                                                        ApiEvent.message_id == message_id)
+                                 .order_by(ApiEvent.created_at, ApiEvent.recipient)))
+
+
 async def sending_domains(db: AsyncSession, account_id: uuid.UUID) -> list[Domain]:
     return list(await db.scalars(select(Domain).where(Domain.account_id == account_id,
                                                       Domain.deleted_at.is_(None)).order_by(Domain.name)))
+
+
+# ---- Suppression list ----------------------------------------------------------------------------------
+
+async def suppressed_among(db: AsyncSession, account_id: uuid.UUID, addresses: list[str]) -> set[str]:
+    if not addresses:
+        return set()
+    rows = await db.scalars(select(ApiSuppression.email).where(
+        ApiSuppression.account_id == account_id, ApiSuppression.email.in_([a.lower() for a in addresses])))
+    return {str(e).lower() for e in rows}
+
+
+async def list_suppressions(db: AsyncSession, account_id: uuid.UUID, q: str | None = None,
+                            reason: str | None = None, limit: int = 50,
+                            offset: int = 0) -> tuple[list[ApiSuppression], int]:
+    cond = [ApiSuppression.account_id == account_id]
+    if q:
+        cond.append(ApiSuppression.email.ilike(f"%{q.strip()}%"))
+    if reason:
+        cond.append(ApiSuppression.reason == reason)
+    total = await db.scalar(select(func.count()).select_from(ApiSuppression).where(*cond)) or 0
+    rows = await db.scalars(select(ApiSuppression).where(*cond).order_by(ApiSuppression.created_at.desc())
+                            .limit(min(limit, 100)).offset(offset))
+    return list(rows), int(total)
+
+
+async def add_suppression(db: AsyncSession, account_id: uuid.UUID, email: str, actor: Actor) -> ApiSuppression:
+    address = _address(email, "email")[1]
+    existing = await db.scalar(select(ApiSuppression).where(ApiSuppression.account_id == account_id,
+                                                            ApiSuppression.email == address))
+    if existing is not None:
+        return existing
+    row = ApiSuppression(account_id=account_id, email=address, reason="manual", detail="Added by you")
+    db.add(row)
+    await db.flush()
+    await record(db, actor, "api_suppression.add", "api_suppression", row.id, {"email": address})
+    return row
+
+
+async def remove_suppression(db: AsyncSession, account_id: uuid.UUID, email: str, actor: Actor) -> None:
+    row = await db.scalar(select(ApiSuppression).where(ApiSuppression.account_id == account_id,
+                                                       ApiSuppression.email == email.strip().lower()))
+    if row is None:
+        raise NotFound("That address is not on your suppression list.")
+    await db.delete(row)
+    await record(db, actor, "api_suppression.remove", "api_suppression", row.id,
+                 {"email": row.email, "reason": row.reason})
+
+
+# ---- Webhooks ------------------------------------------------------------------------------------------
+
+MAX_WEBHOOKS = 5
+
+
+async def _checked_url(url: str) -> str:
+    try:
+        url = webhooks.check_url(url)
+        parts = urlsplit(url)
+        await asyncio.to_thread(webhooks.public_address, parts.hostname or "", parts.port or 443)
+    except webhooks.UnsafeUrl as exc:
+        raise AppError(str(exc), {"field": "url"}) from None
+    return url
+
+
+async def list_webhooks(db: AsyncSession, account_id: uuid.UUID) -> list[ApiWebhook]:
+    return list(await db.scalars(select(ApiWebhook).where(ApiWebhook.account_id == account_id)
+                                 .order_by(ApiWebhook.created_at)))
+
+
+async def _webhook(db: AsyncSession, account_id: uuid.UUID, hook_id: uuid.UUID) -> ApiWebhook:
+    hook = await db.scalar(select(ApiWebhook).where(ApiWebhook.id == hook_id, ApiWebhook.account_id == account_id))
+    if hook is None:
+        raise NotFound("Webhook not found.")
+    return hook
+
+
+async def create_webhook(db: AsyncSession, account_id: uuid.UUID, url: str, kinds: list[str],
+                         actor: Actor) -> ApiWebhook:
+    count = await db.scalar(select(func.count()).select_from(ApiWebhook).where(ApiWebhook.account_id == account_id))
+    if (count or 0) >= MAX_WEBHOOKS:
+        raise AppError(f"At most {MAX_WEBHOOKS} webhooks per account.")
+    hook = ApiWebhook(account_id=account_id, url=await _checked_url(url), events=kinds,
+                      secret=webhooks.new_secret(), active=True, failures=0)
+    db.add(hook)
+    await db.flush()
+    await record(db, actor, "api_webhook.create", "api_webhook", hook.id, {"url": hook.url, "events": kinds})
+    return hook
+
+
+async def update_webhook(db: AsyncSession, account_id: uuid.UUID, hook_id: uuid.UUID, url: str | None,
+                         kinds: list[str] | None, active: bool | None, actor: Actor) -> ApiWebhook:
+    hook = await _webhook(db, account_id, hook_id)
+    if url is not None and url.strip() != hook.url:
+        hook.url = await _checked_url(url)
+    if kinds is not None:
+        hook.events = kinds
+    if active is not None:
+        hook.active = active
+        if active:
+            hook.failures = 0
+    await record(db, actor, "api_webhook.update", "api_webhook", hook.id,
+                 {"url": hook.url, "events": hook.events, "active": hook.active})
+    return hook
+
+
+async def delete_webhook(db: AsyncSession, account_id: uuid.UUID, hook_id: uuid.UUID, actor: Actor) -> None:
+    hook = await _webhook(db, account_id, hook_id)
+    await db.delete(hook)
+    await record(db, actor, "api_webhook.delete", "api_webhook", hook.id, {"url": hook.url})
+
+
+async def test_webhook(db: AsyncSession, account_id: uuid.UUID, hook_id: uuid.UUID) -> tuple[int | None, str | None]:
+    """Sends a sample event now and reports what the endpoint said."""
+    hook = await _webhook(db, account_id, hook_id)
+    payload = {"id": str(uuid.uuid4()), "type": "webhook.test", "created_at": utcnow().isoformat(),
+               "data": {"message": "A test from KitoMail. If you can read this, your endpoint works."}}
+    try:
+        code = await asyncio.to_thread(webhooks.post, hook.url, hook.secret, payload)
+    except webhooks.UnsafeUrl as exc:
+        return None, str(exc)
+    except httpx.HTTPError as exc:
+        return None, f"Could not reach your endpoint: {type(exc).__name__}: {exc}"[:300]
+    return code, None if 200 <= code < 300 else f"Your endpoint answered HTTP {code}."
