@@ -6,6 +6,9 @@ Usage inside an Alembic upgrade():
 """
 
 POLICY = "tenant_isolation"
+# NULLIF: after a transaction that set app.account_id ends, a pooled connection keeps the setting as an empty
+# string, not NULL, and ''::uuid fails. Empty must mean "no tenant", which matches no rows.
+TENANT_MATCH = "account_id = NULLIF(current_setting('app.account_id', true), '')::uuid"
 
 
 def enable_rls(op, table: str) -> None:
@@ -13,8 +16,7 @@ def enable_rls(op, table: str) -> None:
     op.execute(f"ALTER TABLE {table} FORCE ROW LEVEL SECURITY")
     op.execute(
         f"CREATE POLICY {POLICY} ON {table} "
-        "USING (account_id = current_setting('app.account_id', true)::uuid) "
-        "WITH CHECK (account_id = current_setting('app.account_id', true)::uuid)"
+        f"USING ({TENANT_MATCH}) WITH CHECK ({TENANT_MATCH})"
     )
 
 
