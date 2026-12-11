@@ -67,17 +67,14 @@ select.input {
   .km-float, .km-float-late, [style*="km-rise"] { animation: none !important; }
 }
 
-/* Landing: sections rise in once as they scroll into view, and the address strip scrolls sideways. */
+/* Landing: sections rise in once as they scroll into view, and the address caret blinks. */
 .km-reveal { opacity: 0; transform: translateY(18px); transition: opacity .7s ease, transform .7s ease; }
 .km-reveal.km-in { opacity: 1; transform: none; }
-@keyframes km-marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
-.km-marquee { animation: km-marquee 40s linear infinite; }
-.km-marquee:hover { animation-play-state: paused; }
 @keyframes km-blink { 50% { opacity: 0; } }
 .km-caret { animation: km-blink 1s steps(1) infinite; }
 @keyframes km-glow { 0%, 100% { transform: translate(0, 0) scale(1); } 50% { transform: translate(-40px, 30px) scale(1.1); } }
 .km-glow { animation: km-glow 14s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) {
   .km-reveal { opacity: 1; transform: none; transition: none; }
-  .km-marquee, .km-caret, .km-glow { animation: none; }
+  .km-caret, .km-glow { animation: none; }
 }

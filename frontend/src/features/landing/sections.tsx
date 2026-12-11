@@ -50,11 +50,11 @@ export function AddressPlayground() {
   const free = `${(slug(business) || "yourbusiness").slice(0, 14)}2019@freemail.com`;
 
   return (
-    <section id="try" className="relative scroll-mt-20 overflow-hidden py-20 md:py-28">
-      <div className="mx-auto grid max-w-[1180px] items-center gap-12 px-5 lg:grid-cols-[1fr_1.1fr]">
+    <section id="try" className="relative scroll-mt-16 overflow-hidden bg-[#FFF7EC] py-20 md:py-28">
+      <div className="mx-auto grid w-full max-w-[1200px] items-center gap-14 px-5 sm:px-8 lg:grid-cols-[1fr_1.1fr]">
         <Reveal>
-          <div className="text-[13px] font-bold uppercase tracking-[.12em] text-primary">Try it</div>
-          <h2 className="mt-3 text-[32px] font-extrabold leading-tight tracking-[-0.03em] text-text sm:text-[40px]">
+          <div className="text-[13px] font-bold uppercase tracking-[.14em] text-primary">Try it</div>
+          <h2 className="mt-3 text-[32px] font-extrabold leading-[1.1] tracking-[-0.035em] text-text sm:text-[44px]">
             See your new address
           </h2>
           <p className="mt-4 text-[16.5px] leading-relaxed text-muted">
@@ -62,7 +62,7 @@ export function AddressPlayground() {
           </p>
           <label className="mt-8 block">
             <span className="mb-1.5 block text-[13.5px] font-semibold text-muted">Business name</span>
-            <input className="input !py-3.5 !text-[16px]" value={business} maxLength={40}
+            <input className="input !bg-white !py-3.5 !text-[16px]" value={business} maxLength={40}
               onChange={(e) => setBusiness(e.target.value)} placeholder="Your business name" />
           </label>
           <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-3">
@@ -73,7 +73,7 @@ export function AddressPlayground() {
 
         <Reveal delay={120}>
           <div className="relative">
-            <div aria-hidden className="absolute -inset-6 rounded-[32px] bg-gradient-to-br from-primary-soft via-white to-[#E6FAF5]" />
+            <div aria-hidden className="absolute -inset-5 rounded-[28px] bg-gradient-to-br from-[#FFE3BF] to-[#FFD1DC]" />
             <div className="relative rounded-2xl border border-border bg-white p-6 shadow-[0_30px_60px_-25px_rgba(14,26,43,.35)]">
               <div className="flex items-center gap-2 border-b border-border pb-4">
                 <span className="h-3 w-3 rounded-full bg-[#FF5F57]" /><span className="h-3 w-3 rounded-full bg-[#FEBC2E]" /><span className="h-3 w-3 rounded-full bg-[#28C840]" />
@@ -138,32 +138,6 @@ function Compare({ label, value, good }: { label: string; value: string; good?: 
   );
 }
 
-/* ---------- Example addresses strip ---------- */
-
-const EXAMPLES = [
-  ["Bakery", "orders@mamambogabakery.co.ke"], ["Dental clinic", "frontdesk@smiledental.co.ke"],
-  ["School", "admissions@hillcrestschool.ac.ke"], ["Hardware", "sales@kisumuhardware.co.ke"],
-  ["Savings group", "accounts@umojasacco.co.ke"], ["Holiday cottages", "bookings@dianicottages.com"],
-  ["Law firm", "office@mwangiadvocates.co.ke"], ["Farm produce", "hello@kilimofresh.ke"],
-  ["Solar installer", "quotes@eldoretsolar.co.ke"], ["Salon", "book@nyotasalon.co.ke"],
-];
-
-export function AddressStrip() {
-  const row = [...EXAMPLES, ...EXAMPLES];
-  return (
-    <section className="overflow-hidden border-y border-border bg-white py-6" aria-label="Example addresses">
-      <div className="km-marquee flex w-max gap-3">
-        {row.map(([kind, addr], i) => (
-          <div key={i} className="flex items-center gap-3 rounded-full border border-border bg-bg py-2 pl-2 pr-4">
-            <span className="rounded-full bg-white px-2.5 py-1 text-[11.5px] font-bold text-muted">{kind}</span>
-            <span className="whitespace-nowrap font-mono text-[13px] text-text">{addr}</span>
-          </div>
-        ))}
-      </div>
-    </section>
-  );
-}
-
 /* ---------- Live setup animation ---------- */
 
 const SETUP = [
@@ -187,9 +161,8 @@ export function SetupAnimation() {
   const finished = done >= SETUP.length;
 
   return (
-    <div ref={ref} className="relative mx-auto mt-14 max-w-[720px] overflow-hidden rounded-2xl border border-[#22324A] bg-navy p-6 text-left shadow-[0_30px_60px_-25px_rgba(14,26,43,.6)] sm:p-8">
-      <div aria-hidden className="km-glow pointer-events-none absolute -right-20 -top-24 h-[260px] w-[260px] rounded-full bg-primary/30 blur-3xl" />
-      <div className="relative flex items-center justify-between gap-4">
+    <div ref={ref} className="relative overflow-hidden rounded-2xl border border-[#22324A] bg-navy p-6 text-left shadow-[0_40px_80px_-30px_rgba(14,26,43,.55)] sm:p-8">
+            <div className="relative flex items-center justify-between gap-4">
         <div>
           <div className="text-[12px] font-semibold uppercase tracking-[.1em] text-navy-muted">Setting up</div>
           <div className="font-mono text-[15px] text-white">wanjikubakery.co.ke</div>
@@ -199,7 +172,7 @@ export function SetupAnimation() {
         </span>
       </div>
       <div className="relative mt-4 h-1.5 overflow-hidden rounded-full bg-white/10">
-        <div className="h-full rounded-full bg-gradient-to-r from-primary to-[#5EEAD4] transition-all duration-700"
+        <div className="h-full rounded-full bg-primary transition-all duration-700"
           style={{ width: `${(Math.min(done, SETUP.length) / SETUP.length) * 100}%` }} />
       </div>
       <ol className="relative mt-5 flex list-none flex-col gap-2.5 p-0">
@@ -231,21 +204,21 @@ const SECURITY: { icon: IconName; title: string; body: string; wide?: boolean }[
 
 export function Security() {
   return (
-    <section id="security" className="relative scroll-mt-20 overflow-hidden bg-navy py-20 md:py-28">
-      <div aria-hidden className="km-glow pointer-events-none absolute -left-32 top-10 h-[420px] w-[420px] rounded-full bg-primary/25 blur-3xl" />
+    <section id="security" className="relative scroll-mt-16 overflow-hidden bg-navy py-20 md:py-28">
+      <div aria-hidden className="pointer-events-none absolute left-1/2 top-0 h-[360px] w-[900px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary/25 blur-3xl" />
       <div aria-hidden className="pointer-events-none absolute inset-0 opacity-[.06]"
         style={{ backgroundImage: "radial-gradient(#fff 1px, transparent 1px)", backgroundSize: "22px 22px" }} />
-      <div className="relative mx-auto max-w-[1180px] px-5">
+      <div className="relative mx-auto w-full max-w-[1200px] px-5 sm:px-8">
         <Reveal className="mx-auto max-w-[640px] text-center">
-          <div className="text-[13px] font-bold uppercase tracking-[.12em] text-[#A9BCFF]">Security</div>
-          <h2 className="mt-3 text-[32px] font-extrabold leading-tight tracking-[-0.03em] text-white sm:text-[40px]">Built so your mail is trusted</h2>
+          <div className="text-[13px] font-bold uppercase tracking-[.14em] text-[#A9BCFF]">Security</div>
+          <h2 className="mt-3 text-[32px] font-extrabold leading-[1.1] tracking-[-0.035em] text-white sm:text-[44px]">Built so your mail is trusted</h2>
           <p className="mt-4 text-[16.5px] leading-relaxed text-navy-text">The protections big providers use, switched on for every domain from day one.</p>
         </Reveal>
         <div className="mt-14 grid gap-4 md:grid-cols-3">
           {SECURITY.map((s, i) => (
             <Reveal key={s.title} delay={i * 80} className={s.wide ? "md:col-span-2" : ""}>
               <div className="group h-full rounded-2xl border border-white/10 bg-white/[.04] p-7 transition hover:border-white/20 hover:bg-white/[.07]">
-                <span className="grid h-11 w-11 place-items-center rounded-xl bg-gradient-to-br from-primary to-[#5EEAD4]/80 text-white shadow-[0_10px_30px_-10px_rgba(53,86,232,.8)]">
+                <span className="grid h-11 w-11 place-items-center rounded-xl bg-white/[.08] text-[#A9BCFF] ring-1 ring-white/10">
                   <Icon name={s.icon} size={22} />
                 </span>
                 <h3 className="mt-5 text-[18px] font-extrabold text-white">{s.title}</h3>
@@ -270,14 +243,25 @@ const ROWS = [
 
 export function Comparison() {
   return (
-    <section id="compare" className="scroll-mt-20 bg-white py-20 md:py-28">
+    <section id="compare" className="scroll-mt-16 bg-[#EEF2FF] py-20 md:py-28">
       <div className="mx-auto max-w-[980px] px-5">
         <Reveal className="mx-auto max-w-[640px] text-center">
-          <div className="text-[13px] font-bold uppercase tracking-[.12em] text-primary">Why KitoMail</div>
-          <h2 className="mt-3 text-[32px] font-extrabold leading-tight tracking-[-0.03em] text-text sm:text-[40px]">The hard parts, done for you</h2>
+          <div className="text-[13px] font-bold uppercase tracking-[.14em] text-primary">Why KitoMail</div>
+          <h2 className="mt-3 text-[32px] font-extrabold leading-[1.1] tracking-[-0.035em] text-text sm:text-[44px]">The hard parts, done for you</h2>
         </Reveal>
         <Reveal delay={100}>
-          <div className="mt-12 overflow-x-auto rounded-2xl border border-border"><div className="min-w-[640px]">
+          <ul className="mt-10 flex list-none flex-col gap-3 p-0 md:hidden">
+            {ROWS.map(([what, us, them]) => (
+              <li key={what} className="rounded-2xl bg-white p-5">
+                <div className="text-[15px] font-extrabold text-text">{what}</div>
+                <div className="mt-3 flex gap-2 text-[14.5px] text-text">
+                  <Icon name="check" size={16} strokeWidth={2.6} className="mt-0.5 flex-none text-ok" /><span><b>KitoMail:</b> {us}</span>
+                </div>
+                <div className="mt-2 pl-6 text-[14px] text-muted">On your own: {them}</div>
+              </li>
+            ))}
+          </ul>
+          <div className="mt-12 hidden overflow-hidden rounded-2xl border border-[#D9E0FB] bg-white shadow-[0_24px_50px_-35px_rgba(53,86,232,.5)] md:block"><div>
             <div className="grid grid-cols-[1fr_1.3fr_1.3fr] bg-bg text-[13px] font-bold uppercase tracking-[.06em] text-muted">
               <div className="p-4" />
               <div className="flex items-center gap-2 border-l border-border bg-primary-soft p-4 text-primary-ink"><Icon name="mail" size={16} /> KitoMail</div>
