@@ -110,8 +110,6 @@ function Nav() {
 function Hero() {
   return (
     <section className="relative overflow-hidden bg-navy">
-      <div aria-hidden className="pointer-events-none absolute inset-0 [mask-image:radial-gradient(ellipse_70%_60%_at_50%_0%,#000_40%,transparent_100%)]"
-        style={{ backgroundImage: "linear-gradient(rgba(255,255,255,.06) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.06) 1px, transparent 1px)", backgroundSize: "56px 56px" }} />
       <div aria-hidden className="pointer-events-none absolute left-1/2 top-[-240px] h-[560px] w-[1000px] -translate-x-1/2 rounded-full bg-primary/40 blur-[120px]" />
       <div aria-hidden className="pointer-events-none absolute bottom-[-200px] right-[-120px] h-[480px] w-[480px] rounded-full bg-[#14B8A6]/20 blur-[120px]" />
       <div aria-hidden className="pointer-events-none absolute bottom-[-160px] left-[-160px] h-[420px] w-[420px] rounded-full bg-[#7C3AED]/20 blur-[120px]" />
@@ -396,8 +394,6 @@ function FinalCta() {
     <section className="bg-[#F3F0FF] pb-20 md:pb-28">
       <Container>
         <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-primary via-[#3B4FD8] to-[#6B3FC4] px-8 py-16 text-center md:py-20">
-          <div aria-hidden className="pointer-events-none absolute inset-0 opacity-[.08] [mask-image:radial-gradient(ellipse_at_center,#000_30%,transparent_75%)]"
-            style={{ backgroundImage: "linear-gradient(#fff 1px, transparent 1px), linear-gradient(90deg, #fff 1px, transparent 1px)", backgroundSize: "48px 48px" }} />
           <div aria-hidden className="pointer-events-none absolute left-1/2 top-0 h-[300px] w-[700px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#5EEAD4]/30 blur-3xl" />
           <h2 className="relative mx-auto max-w-[720px] text-[32px] font-extrabold leading-[1.1] tracking-[-0.035em] text-white sm:text-[46px]">
             Give your business the email address it deserves.
