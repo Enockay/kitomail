@@ -1,13 +1,24 @@
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Request, status
+from fastapi import APIRouter, Depends, Query, Request, status
 
 from app.core.deps import DB, AccountContext, require_role
 from app.modules.domains import service as domains
 
 from . import service
-from .schemas import ApproveIn, ConnectionIn, ConnectionOut, ConnectionTestIn, PlanOut, RecordOut
+from .providers import catalog
+from .schemas import (
+    ApproveIn,
+    ConnectionIn,
+    ConnectionOut,
+    ConnectionTestIn,
+    DetectOut,
+    PlanOut,
+    ProviderFieldOut,
+    ProviderOut,
+    RecordOut,
+)
 
 router = APIRouter(tags=["dns"])
 Admin = Annotated[AccountContext, Depends(require_role("owner", "admin"))]
@@ -23,6 +34,30 @@ def _plan_out(p) -> PlanOut:
                    has_destructive=any(i.get("destructive") for i in p.items),
                    has_conflicts=any(i["action"] == "conflict" for i in p.items),
                    created_at=p.created_at, approved_at=p.approved_at, applied_at=p.applied_at, result=p.result)
+
+
+@router.get("/dns-providers", response_model=list[ProviderOut])
+async def providers(ctx: Admin) -> list[ProviderOut]:
+    """What can be connected, and which credentials each provider needs."""
+    return [ProviderOut(code=p.code, name=p.name, summary=p.summary, steps=list(p.steps), docs_url=p.docs_url,
+                        fields=[ProviderFieldOut(key=f.key, label=f.label, secret=f.secret,
+                                                 placeholder=f.placeholder, help=f.help) for f in p.fields])
+            for p in catalog.CATALOG.values()]
+
+
+@router.get("/dns-providers/detect", response_model=DetectOut)
+async def detect(ctx: Admin, domain: str = Query(min_length=3, max_length=253)) -> DetectOut:
+    """Where a domain's DNS is hosted, from its nameservers, to suggest the right connection."""
+    from starlette.concurrency import run_in_threadpool
+
+    from .verify import lookup
+
+    name = domain.strip().lower().rstrip(".")
+    try:
+        ns = sorted(n.rstrip(".").lower() for n in await run_in_threadpool(lookup, name, "NS"))
+    except Exception:  # noqa: BLE001  timeouts and odd answers just mean "unknown"
+        ns = []
+    return DetectOut(nameservers=ns, provider=catalog.guess_from_nameservers(ns))
 
 
 @router.get("/dns-connections", response_model=list[ConnectionOut])

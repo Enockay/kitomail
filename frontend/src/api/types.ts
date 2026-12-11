@@ -277,6 +277,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/dns-providers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Providers
+         * @description What can be connected, and which credentials each provider needs.
+         */
+        get: operations["providers_api_v1_dns_providers_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/dns-providers/detect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Detect
+         * @description Where a domain's DNS is hosted, from its nameservers, to suggest the right connection.
+         */
+        get: operations["detect_api_v1_dns_providers_detect_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/dns-connections": {
         parameters: {
             query?: never;
@@ -1402,19 +1442,23 @@ export interface components {
             /** Checkout Url */
             checkout_url: string;
         };
-        /** ConnectionIn */
+        /**
+         * ConnectionIn
+         * @description credentials holds the fields the provider's catalog entry lists (GET /dns-providers).
+         */
         ConnectionIn: {
-            /**
-             * Provider
-             * @constant
-             */
-            provider: "spaceship";
+            /** Provider */
+            provider: string;
             /** Label */
             label: string;
+            /** Credentials */
+            credentials?: {
+                [key: string]: string;
+            };
             /** Api Key */
-            api_key: string;
+            api_key?: string | null;
             /** Api Secret */
-            api_secret: string;
+            api_secret?: string | null;
         };
         /**
          * ConnectionOut
@@ -1446,6 +1490,13 @@ export interface components {
         ConnectionTestIn: {
             /** Domain */
             domain: string;
+        };
+        /** DetectOut */
+        DetectOut: {
+            /** Nameservers */
+            nameservers: string[];
+            /** Provider */
+            provider: string | null;
         };
         /** DomainIn */
         DomainIn: {
@@ -1894,6 +1945,34 @@ export interface components {
             show_prices: boolean;
             /** Plans */
             plans: components["schemas"]["AdminPlan"][];
+        };
+        /** ProviderFieldOut */
+        ProviderFieldOut: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Secret */
+            secret: boolean;
+            /** Placeholder */
+            placeholder: string;
+            /** Help */
+            help: string | null;
+        };
+        /** ProviderOut */
+        ProviderOut: {
+            /** Code */
+            code: string;
+            /** Name */
+            name: string;
+            /** Summary */
+            summary: string;
+            /** Fields */
+            fields: components["schemas"]["ProviderFieldOut"][];
+            /** Steps */
+            steps: string[];
+            /** Docs Url */
+            docs_url: string | null;
         };
         /** PublicPlan */
         PublicPlan: {
@@ -2559,6 +2638,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DomainOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    providers_api_v1_dns_providers_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-account-id"?: string | null;
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProviderOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    detect_api_v1_dns_providers_detect_get: {
+        parameters: {
+            query: {
+                domain: string;
+            };
+            header?: {
+                "x-account-id"?: string | null;
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetectOut"];
                 };
             };
             /** @description Validation Error */

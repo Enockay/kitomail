@@ -1,15 +1,40 @@
 import uuid
 from datetime import datetime
-from typing import Any, Literal
+from typing import Any
 
 from pydantic import BaseModel, Field
 
 
 class ConnectionIn(BaseModel):
-    provider: Literal["spaceship"]
+    """credentials holds the fields the provider's catalog entry lists (GET /dns-providers)."""
+    provider: str = Field(min_length=2, max_length=16)
     label: str = Field(min_length=1, max_length=80)
-    api_key: str = Field(min_length=8, max_length=400)
-    api_secret: str = Field(min_length=8, max_length=400)
+    credentials: dict[str, str] = Field(default_factory=dict)
+    # Older clients sent Spaceship's two fields at the top level.
+    api_key: str | None = Field(None, max_length=400)
+    api_secret: str | None = Field(None, max_length=400)
+
+
+class ProviderFieldOut(BaseModel):
+    key: str
+    label: str
+    secret: bool
+    placeholder: str
+    help: str | None
+
+
+class ProviderOut(BaseModel):
+    code: str
+    name: str
+    summary: str
+    fields: list[ProviderFieldOut]
+    steps: list[str]
+    docs_url: str | None
+
+
+class DetectOut(BaseModel):
+    nameservers: list[str]
+    provider: str | None        # catalog code whose nameservers match, if any
 
 
 class ConnectionTestIn(BaseModel):

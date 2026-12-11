@@ -6,7 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.crypto import encrypt_json
-from app.core.errors import AppError, Conflict, NotFound
+from app.core.errors import AppError, Conflict, NotFound, ProviderError
 from app.core.time import utcnow
 from app.modules.audit.service import Actor, record
 from app.modules.outbox.service import publish
@@ -21,13 +21,40 @@ def credentials_aad(connection_id: uuid.UUID) -> bytes:
     return f"dns_connection:{connection_id}".encode()
 
 
+def clean_credentials(data: ConnectionIn) -> dict[str, str]:
+    """Exactly the fields the provider needs, trimmed and checked. Unknown fields are dropped."""
+    from .providers import catalog
+    from .providers.netsafe import normalize_host
+
+    info = catalog.get(data.provider)
+    if info is None:
+        raise AppError("That DNS provider is not supported yet.", {"field": "provider"})
+    given = dict(data.credentials)
+    if data.provider == "spaceship":
+        given.setdefault("api_key", data.api_key or "")
+        given.setdefault("api_secret", data.api_secret or "")
+    out: dict[str, str] = {}
+    for f in info.fields:
+        v = (given.get(f.key) or "").strip()
+        if not (f.min_len <= len(v) <= f.max_len):
+            label = f.label if f.label[1:2].isupper() else f.label[:1].lower() + f.label[1:]   # keep "API token"
+            raise AppError(f"Enter the {label}.", {"field": f.key})
+        out[f.key] = v
+    if "host" in out:
+        try:
+            out["host"] = normalize_host(out["host"])
+        except ProviderError as exc:
+            raise AppError(str(exc), {"field": "host"}) from exc
+    return out
+
+
 async def connect_provider(db: AsyncSession, account_id: uuid.UUID, data: ConnectionIn, actor: Actor) -> DnsConnection:
+    creds = clean_credentials(data)
     conn = DnsConnection(account_id=account_id, provider=data.provider, label=data.label,
                          status="pending", created_by=actor.id)
     db.add(conn)
     await db.flush()
-    conn.credentials_enc = encrypt_json({"api_key": data.api_key, "api_secret": data.api_secret},
-                                        credentials_aad(conn.id))
+    conn.credentials_enc = encrypt_json(creds, credentials_aad(conn.id))
     await record(db, actor, "dns_connection.create", "dns_connection", conn.id, {"provider": data.provider})
     return conn
 

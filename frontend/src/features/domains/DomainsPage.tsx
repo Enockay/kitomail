@@ -96,7 +96,7 @@ export function DomainsPage() {
           <h2 className="h2">DNS connections</h2>
           <Link to="/domains/new" className="text-sm font-bold text-primary no-underline">Connect another</Link>
         </div>
-        {conns.data?.length === 0 && <p className="text-[14.5px] text-muted">No connections yet. You can connect Spaceship while adding a domain.</p>}
+        {conns.data?.length === 0 && <p className="text-[14.5px] text-muted">No connections yet. You can connect Spaceship, cPanel and others while adding a domain.</p>}
         <div className="flex flex-col gap-2.5">
           {conns.data?.map((c) => (
             <div key={c.id} className="flex items-center gap-3.5 rounded-xl border border-border px-4 py-3.5">

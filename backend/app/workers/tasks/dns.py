@@ -38,17 +38,26 @@ def _record_data(r: DnsRecord) -> DnsRecordData:
 @celery.task(name="app.workers.tasks.dns.test_connection", autoretry_for=(ProviderTransientError,),
              retry_backoff=30, max_retries=3)
 def test_connection(payload: dict) -> None:
+    from app.modules.dns.providers import catalog
+
     with SyncSessionLocal.begin() as s:
-        provider = provider_for_connection(s.get(DnsConnection, uuid.UUID(payload["connection_id"])))
-    if provider is None:
-        return
+        conn = s.get(DnsConnection, uuid.UUID(payload["connection_id"]))
+        if conn is None or conn.status == "revoked" or conn.credentials_enc is None:
+            return
+        info = catalog.get(conn.provider)
+        try:
+            provider = provider_for_connection(conn)
+        except ProviderError as exc:   # e.g. a cPanel host that does not resolve or is not public
+            conn.status, conn.last_error = "invalid", str(exc)
+            return
     status, error = "ok", None
     try:
+        assert provider is not None
         provider.verify_access(payload["domain"])
     except ProviderAuthError as exc:
         status, error = "invalid", str(exc)
     except ProviderError as exc:
-        status, error = "invalid", f"Spaceship could not open {payload['domain']}: {exc}"
+        status, error = "invalid", f"{info.name if info else 'The provider'} could not open {payload['domain']}: {exc}"
     with SyncSessionLocal.begin() as s:
         conn = s.get(DnsConnection, uuid.UUID(payload["connection_id"]))
         if conn:

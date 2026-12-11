@@ -1,7 +1,16 @@
+from collections.abc import Callable
+
 from app.core.crypto import decrypt_json
 
 from .base import DnsProvider
+from .cpanel import CpanelProvider
 from .spaceship import SpaceshipProvider
+
+# One builder per catalog provider (see catalog.py): credentials dict -> adapter.
+BUILDERS: dict[str, Callable[[dict[str, str]], DnsProvider]] = {
+    "spaceship": lambda c: SpaceshipProvider(c["api_key"], c["api_secret"]),
+    "cpanel": lambda c: CpanelProvider(c["host"], c["username"], c["token"]),
+}
 
 
 def provider_for_connection(conn) -> DnsProvider | None:
@@ -11,6 +20,7 @@ def provider_for_connection(conn) -> DnsProvider | None:
         return None
     from app.modules.dns.service import credentials_aad
     creds = decrypt_json(conn.credentials_enc, credentials_aad(conn.id))
-    if conn.provider == "spaceship":
-        return SpaceshipProvider(creds["api_key"], creds["api_secret"])
-    raise ValueError(f"Unknown DNS provider: {conn.provider}")
+    builder = BUILDERS.get(conn.provider)
+    if builder is None:
+        raise ValueError(f"Unknown DNS provider: {conn.provider}")
+    return builder(creds)

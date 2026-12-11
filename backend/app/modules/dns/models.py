@@ -43,7 +43,6 @@ class DnsConnection(Base, IdMixin, AccountScopedMixin, TimestampMixin):
     created_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
 
     __table_args__ = (
-        CheckConstraint("provider in ('spaceship','cloudflare')", name="provider"),
         CheckConstraint("status in ('pending','ok','invalid','revoked')", name="status"),
     )
 
