@@ -69,9 +69,14 @@ $config['identities_level'] = 3; // the sender is always the mailbox's own addre
 $config['plugins'] = array_values(array_unique(array_merge($config['plugins'] ?? [],
     ['kitomail', 'archive', 'zipdownload', 'markasjunk', 'newmail_notifier', 'emoticons', 'attachment_reminder'])));
 
-// New mail: the inbox is checked every minute; when something arrives, play a sound and show a pop-up
-// (once the browser is allowed to). People can change this under Settings > Preferences > Mailbox View.
-$config['refresh_interval'] = 60;
+// New mail: the open inbox asks the server every 15 seconds (Roundcube's default is a minute, which feels
+// broken next to phone apps that get mail instantly). Fixed for everyone so an old saved preference cannot
+// slow it down again. Browsers still slow timers in background tabs to about once a minute.
+// When something arrives, play a sound and show a pop-up (once the browser is allowed to); those two can be
+// changed under Settings > Preferences > Mailbox View.
+$config['refresh_interval'] = 15;
+$config['min_refresh_interval'] = 15;
+$config['dont_override'] = array_values(array_unique(array_merge($config['dont_override'] ?? [], ['refresh_interval'])));
 $config['newmail_notifier_basic'] = true;
 $config['newmail_notifier_sound'] = true;
 $config['newmail_notifier_desktop'] = true;
