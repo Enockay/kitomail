@@ -10,7 +10,8 @@ celery = Celery("kito", broker=settings.redis_url, backend=settings.redis_url,
                          "app.workers.tasks.domains", "app.workers.tasks.dns",
                          "app.workers.tasks.mailboxes", "app.workers.tasks.reconcile",
                          "app.workers.tasks.setup", "app.workers.tasks.abuse",
-                         "app.workers.tasks.billing", "app.workers.tasks.transactional"])
+                         "app.workers.tasks.billing", "app.workers.tasks.transactional",
+                         "app.workers.tasks.aliases"])
 celery.conf.update(
     task_acks_late=True,
     task_reject_on_worker_lost=True,

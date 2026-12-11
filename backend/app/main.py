@@ -59,6 +59,8 @@ def create_app() -> FastAPI:
     app.include_router(dns_router, prefix="/api/v1")
     from app.modules.mailboxes.router import router as mailboxes_router
     app.include_router(mailboxes_router, prefix="/api/v1")
+    from app.modules.aliases.router import router as aliases_router
+    app.include_router(aliases_router, prefix="/api/v1")
     from app.modules.setup.router import public_router as setup_public_router
     from app.modules.setup.router import router as setup_router
     app.include_router(setup_router, prefix="/api/v1")

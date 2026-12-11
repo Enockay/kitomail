@@ -1,5 +1,6 @@
 import { createBrowserRouter } from "react-router-dom";
 import { AppShell } from "@/components/layout/AppShell";
+import { AliasesPage } from "@/features/aliases/AliasesPage";
 import { ForgotPasswordPage } from "@/features/auth/ForgotPasswordPage";
 import { LoginPage } from "@/features/auth/LoginPage";
 import { RegisterPage } from "@/features/auth/RegisterPage";
@@ -46,7 +47,7 @@ export const router = createBrowserRouter([
       { path: "domains/:id", element: <RequireRole roles={ADMIN}><DomainDetailPage /></RequireRole> },
       { path: "mailboxes", element: <MailboxesPage /> },
       { path: "mailboxes/:id", element: <MailboxDetailPage /> },
-      { path: "aliases", element: <Placeholder title="Aliases" /> },
+      { path: "aliases", element: <AliasesPage /> },
       { path: "email-api", element: <EmailApiPage /> },
       { path: "billing", element: <BillingPage /> },
       { path: "billing/return", element: <BillingReturnPage /> },

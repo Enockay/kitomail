@@ -52,6 +52,10 @@ async def request_mailbox(db: AsyncSession, account_id: uuid.UUID, data: Mailbox
             raise Conflict("This address was deleted recently. Restore it instead.",
                            {"mailbox_id": str(existing.id)})
         raise Conflict("This address already exists.")
+    from app.modules.aliases.models import Alias
+    if await db.scalar(select(Alias.id).where(Alias.domain_id == domain.id, Alias.local_part == local_part)):
+        raise Conflict(f"{local_part}@{domain.name} is an alias. Delete the alias first, or pick another address.",
+                       {"field": "local_part"})
 
     count = await db.scalar(select(func.count()).select_from(Mailbox).where(
         Mailbox.account_id == account_id, Mailbox.deleted_at.is_(None)))

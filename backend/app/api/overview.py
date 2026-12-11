@@ -1,4 +1,4 @@
-"""GET /usage (section 14): domains, mailboxes and storage against plan limits.
+"""GET /usage (section 14): domains, mailboxes, aliases and storage against plan limits.
 
 Orchestration layer: it combines several modules' services, so it lives outside any one module."""
 
@@ -10,6 +10,7 @@ from sqlalchemy import select
 
 from app.core.deps import DB, CurrentAccount
 from app.modules.accounts.models import Account
+from app.modules.aliases import service as aliases
 from app.modules.billing import service as billing
 from app.modules.billing.models import Subscription
 from app.modules.domains import service as domains
@@ -33,6 +34,7 @@ class UsageOut(BaseModel):
     period_end: datetime | None
     domains: int
     mailboxes: int
+    aliases: int = 0
     storage_used_mb: int
     storage_allowed_mb: int
     mailboxes_near_quota: int
@@ -52,6 +54,7 @@ async def usage(ctx: CurrentAccount, db: DB) -> UsageOut:
         period_end=period_end,
         domains=len(doms),
         mailboxes=stats["count"],
+        aliases=await aliases.count(db, ctx.account_id),
         storage_used_mb=stats["used_mb"],
         storage_allowed_mb=stats["quota_mb"],
         mailboxes_near_quota=stats["near_quota"],
