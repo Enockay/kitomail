@@ -4,7 +4,7 @@
 PLANS = [
     dict(code="trial", name="Trial", sort_order=0, price_usd_cents=0, price_kes_cents=0,
          max_domains=1, max_mailboxes=3, max_aliases=5, storage_mb_per_mailbox=1024,
-         outbound_per_day_per_mailbox=20, relay_included=True, api_emails_per_day=100),
+         outbound_per_day_per_mailbox=20, relay_included=True, api_emails_per_day=1000),
     dict(code="starter", name="Starter", sort_order=1, price_usd_cents=300, price_kes_cents=39000,
          max_domains=5, max_mailboxes=5, max_aliases=20, storage_mb_per_mailbox=5120,
          outbound_per_day_per_mailbox=200, relay_included=True, api_emails_per_day=1000),

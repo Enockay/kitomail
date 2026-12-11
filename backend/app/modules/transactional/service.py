@@ -12,17 +12,18 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import AppError, Forbidden, NotFound, RateLimited, Unauthorized
 from app.core.rate_limit import get_redis
-from app.core.security import hash_token, new_token
+from app.core.security import hash_token, new_token, verify_password
 from app.core.time import utcnow
 from app.db.session import set_tenant
 from app.modules.accounts.models import Account
 from app.modules.audit.service import Actor, record
+from app.modules.auth.models import User
 from app.modules.billing.models import Plan
 from app.modules.billing.periods import GOOD_STANDING
 from app.modules.domains.models import Domain
 from app.modules.outbox.service import publish
 
-from . import events
+from . import events, ips
 from .models import ApiKey, ApiMessage
 from .schemas import MAX_RECIPIENTS, MAX_TOTAL_BYTES, SendEmail
 
@@ -30,7 +31,6 @@ KEY_PREFIX = "km_live_"
 SENDABLE = ("active", "degraded")
 PER_SECOND = 10          # requests per second per key
 # A new account's API limit grows over its first weeks: protects the server's reputation from a bad sender.
-RAMP = ((7, 100), (14, 300))
 # Headers we set ourselves, or that would let a message pass as something it is not.
 RESERVED_HEADERS = {"from", "to", "cc", "bcc", "subject", "date", "message-id", "reply-to", "sender",
                     "return-path", "received", "dkim-signature", "content-type", "content-transfer-encoding",
@@ -42,14 +42,35 @@ class QuotaExceeded(AppError):
     status_code, code = 429, "daily_limit_reached"
 
 
+class IpNotAllowed(AppError):
+    status_code, code = 403, "ip_not_allowed"
+
+
+class WrongPassword(AppError):
+    status_code, code = 403, "wrong_password"
+
+
 class InvalidSender(AppError):
     status_code, code = 403, "sender_not_allowed"
 
 
 # ---- Keys ----------------------------------------------------------------------------------------------
 
+async def confirm_password(user: User, password: str | None) -> None:
+    """Creating a key, or opening it to more addresses, needs the account password again: a stolen session
+    alone must not be enough to get a working key."""
+    r = get_redis()
+    bucket = f"rl:apikey-password:{user.id}"
+    if int(await r.get(bucket) or 0) >= 5:
+        raise RateLimited("Too many wrong passwords. Wait 15 minutes and try again.")
+    if not password or not verify_password(user.password_hash, password):
+        if await r.incr(bucket) == 1:
+            await r.expire(bucket, 900)
+        raise WrongPassword("That password is not right.")
+
+
 async def create_key(db: AsyncSession, account_id: uuid.UUID, name: str, domain_id: uuid.UUID | None,
-                     actor: Actor) -> tuple[ApiKey, str]:
+                     allowed_ips: list[str], actor: Actor) -> tuple[ApiKey, str]:
     if domain_id is not None:
         d = await db.scalar(select(Domain).where(Domain.id == domain_id, Domain.account_id == account_id,
                                                  Domain.deleted_at.is_(None)))
@@ -57,11 +78,28 @@ async def create_key(db: AsyncSession, account_id: uuid.UUID, name: str, domain_
             raise NotFound("Domain not found.")
     raw = KEY_PREFIX + new_token(24)
     key = ApiKey(account_id=account_id, name=name.strip(), prefix=raw[:len(KEY_PREFIX) + 4],
-                 key_hash=hash_token(raw), domain_id=domain_id, created_by=actor.id)
+                 key_hash=hash_token(raw), domain_id=domain_id, allowed_ips=allowed_ips, created_by=actor.id)
     db.add(key)
     await db.flush()
-    await record(db, actor, "api_key.create", "api_key", key.id, {"name": key.name})
+    await record(db, actor, "api_key.create", "api_key", key.id, {"name": key.name, "allowed_ips": allowed_ips})
+    await publish(db, events.KEY_ALERT, "api_key", key.id,
+                  {"key_id": str(key.id), "action": "created", "by_user_id": str(actor.id)})
     return key, raw
+
+
+async def update_key(db: AsyncSession, account_id: uuid.UUID, key_id: uuid.UUID, name: str | None,
+                     allowed_ips: list[str] | None, actor: Actor) -> ApiKey:
+    key = await db.scalar(select(ApiKey).where(ApiKey.id == key_id, ApiKey.account_id == account_id))
+    if key is None or key.revoked_at is not None:
+        raise NotFound("API key not found.")
+    if name is not None:
+        key.name = name.strip()
+    if allowed_ips is not None and allowed_ips != key.allowed_ips:
+        key.allowed_ips = allowed_ips
+        await publish(db, events.KEY_ALERT, "api_key", key.id,
+                      {"key_id": str(key.id), "action": "ips_changed", "by_user_id": str(actor.id)})
+    await record(db, actor, "api_key.update", "api_key", key.id, {"name": key.name, "allowed_ips": key.allowed_ips})
+    return key
 
 
 async def list_keys(db: AsyncSession, account_id: uuid.UUID) -> list[ApiKey]:
@@ -89,7 +127,7 @@ class Caller:
         return Actor(type="api_key", id=self.key.id, account_id=self.account.id)
 
 
-async def authenticate(db: AsyncSession, authorization: str | None) -> Caller:
+async def authenticate(db: AsyncSession, authorization: str | None, ip: str | None) -> Caller:
     """Bearer km_live_... -> the key's account, with the transaction scoped to it (RLS applies)."""
     if not authorization or not authorization.lower().startswith("bearer "):
         raise Unauthorized("Send your API key as: Authorization: Bearer km_live_...")
@@ -106,6 +144,9 @@ async def authenticate(db: AsyncSession, authorization: str | None) -> Caller:
     account = await db.get(Account, account_id)
     if key is None or key.revoked_at is not None or account is None:
         raise invalid
+    if not ips.allowed(ip, key.allowed_ips):
+        raise IpNotAllowed(f"Requests from {ip or 'an unknown address'} may not use this key. Add the address to the "
+                           "key's allowed IPs under Email API in the KitoMail dashboard.", {"ip": ip})
     if account.status not in GOOD_STANDING:
         raise Forbidden("This account cannot send right now. Check your plan in the KitoMail dashboard.",
                         {"account_status": account.status})
@@ -115,6 +156,8 @@ async def authenticate(db: AsyncSession, authorization: str | None) -> Caller:
     await _throttle(key.id)
     if key.last_used_at is None or key.last_used_at < utcnow() - timedelta(minutes=5):
         key.last_used_at = utcnow()
+    if key.last_used_ip != ip:
+        key.last_used_ip = ip
     return Caller(key, account, plan)
 
 
@@ -134,21 +177,12 @@ def day_start(now: datetime) -> datetime:
     return now.astimezone(UTC).replace(hour=0, minute=0, second=0, microsecond=0)
 
 
-def daily_limit(plan_limit: int, account_created: datetime, now: datetime) -> int:
-    age_days = (now - account_created).days
-    for days, cap in RAMP:
-        if age_days < days:
-            return min(plan_limit, cap)
-    return plan_limit
-
-
 async def usage(db: AsyncSession, account: Account, plan: Plan) -> dict:
     now = utcnow()
     start = day_start(now)
     used = await db.scalar(select(func.coalesce(func.sum(ApiMessage.recipients), 0)).where(
         ApiMessage.account_id == account.id, ApiMessage.created_at >= start, ApiMessage.status != "failed")) or 0
-    return {"sent_today": int(used), "daily_limit": daily_limit(plan.api_emails_per_day, account.created_at, now),
-            "plan_limit": plan.api_emails_per_day, "resets_at": start + timedelta(days=1)}
+    return {"sent_today": int(used), "daily_limit": plan.api_emails_per_day, "resets_at": start + timedelta(days=1)}
 
 
 # ---- Sending -------------------------------------------------------------------------------------------

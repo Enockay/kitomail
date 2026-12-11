@@ -12,7 +12,7 @@ from app.modules.accounts.models import Account
 from app.modules.billing.service import account_plan
 
 from . import service
-from .schemas import ApiKeyCreated, ApiKeyIn, ApiKeyOut, EmailList, EmailOut, Usage
+from .schemas import ApiKeyCreated, ApiKeyIn, ApiKeyOut, ApiKeyPatch, EmailList, EmailOut, Usage
 
 router = APIRouter(tags=["email-api"])
 Admin = Annotated[AccountContext, Depends(require_role("owner", "admin"))]
@@ -25,8 +25,18 @@ async def list_keys(ctx: Admin, db: DB) -> list[ApiKeyOut]:
 
 @router.post("/api-keys", response_model=ApiKeyCreated, status_code=status.HTTP_201_CREATED)
 async def create_key(body: ApiKeyIn, request: Request, ctx: Admin, db: DB) -> ApiKeyCreated:
-    key, raw = await service.create_key(db, ctx.account_id, body.name, body.domain_id, ctx.actor(request))
+    await service.confirm_password(ctx.user, body.password)
+    key, raw = await service.create_key(db, ctx.account_id, body.name, body.domain_id, body.allowed_ips,
+                                        ctx.actor(request))
     return ApiKeyCreated(**ApiKeyOut.model_validate(key).model_dump(), key=raw)
+
+
+@router.patch("/api-keys/{key_id}", response_model=ApiKeyOut)
+async def update_key(key_id: uuid.UUID, body: ApiKeyPatch, request: Request, ctx: Admin, db: DB) -> ApiKeyOut:
+    if body.allowed_ips is not None:
+        await service.confirm_password(ctx.user, body.password)
+    return ApiKeyOut.model_validate(await service.update_key(db, ctx.account_id, key_id, body.name, body.allowed_ips,
+                                                             ctx.actor(request)))
 
 
 @router.delete("/api-keys/{key_id}", response_model=ApiKeyOut)

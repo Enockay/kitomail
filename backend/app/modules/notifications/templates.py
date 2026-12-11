@@ -297,6 +297,28 @@ def sending_paused(full_name: str | None, address: str, reason: str, link: str) 
     )
 
 
+def api_key_alert(full_name: str | None, account_name: str, action: str, key_name: str, by: str, when: str,
+                  allowed_ips: list[str], link: str) -> Email:
+    created = action == "created"
+    what = "A new API key was created" if created else "An API key can now be used from different addresses"
+    return Email(
+        subject=f"Security alert: {'new API key' if created else 'API key addresses changed'} on {account_name}",
+        preheader=f"{by} {'created' if created else 'changed'} the key \u201c{key_name}\u201d. Not you? Revoke it now.",
+        heading=what,
+        greeting=first_name(full_name),
+        paragraphs=[f"{by} {'created' if created else 'changed the allowed IP addresses of'} the Email API key "
+                    f"\u201c{key_name}\u201d on {account_name}. A key lets an app send email from your domains."],
+        steps=["If this was you or someone on your team, there is nothing to do.",
+               "If not, open Email API in KitoMail and revoke the key at once.",
+               "Then change your KitoMail password, because someone used your account."],
+        button_text="Review API keys",
+        button_url=link,
+        sections=[Section(title="Details", rows=[("Key", key_name), ("By", by), ("When", when),
+                                                 *[("Allowed IP", ip) for ip in allowed_ips]])],
+        note="We send this alert to the account owner and to whoever made the change, every time.",
+    )
+
+
 def _kes(cents: int, currency: str = "KES") -> str:
     return f"{currency} {cents / 100:,.0f}" if cents % 100 == 0 else f"{currency} {cents / 100:,.2f}"
 

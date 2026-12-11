@@ -12,6 +12,7 @@ import { Card } from "@/components/ui/Card";
 import { CopyButton, CopyField } from "@/components/ui/CopyField";
 import { Dialog } from "@/components/ui/Dialog";
 import { Field, Select } from "@/components/ui/Field";
+import { PasswordField } from "@/components/ui/PasswordField";
 import { useDebounce } from "@/hooks/useDebounce";
 import { formatDate, timeAgo } from "@/lib/format";
 import { useCurrentRole } from "@/routes/guards";
@@ -67,12 +68,6 @@ function UsageCard() {
         aria-valuenow={u.sent_today} aria-valuemin={0} aria-valuemax={u.daily_limit} aria-label="Emails sent today">
         <div className={`h-full rounded-full ${pct >= 90 ? "bg-danger" : "bg-primary"}`} style={{ width: `${pct}%` }} />
       </div>
-      {u.daily_limit < u.plan_limit && (
-        <p className="mt-3 text-[13.5px] text-muted">
-          New accounts start lower while we get to know your sending. Your limit rises to {u.plan_limit.toLocaleString()} a
-          day automatically.
-        </p>
-      )}
     </Card>
   );
 }
@@ -92,6 +87,11 @@ function QuickStart({ domain }: { domain?: string }) {
   ].join("\n");
   return (
     <Card title="Send your first email" subtitle="Create a key below, then call the API from your server. Never put the key in a website or phone app.">
+      <ol className="mb-4 mt-0 flex list-decimal flex-col gap-1.5 pl-5 text-[14.5px]">
+        <li>On the server that will send, run <code className="font-mono text-[13.5px]">curl {API_BASE}/ip</code> to see its IP address.</li>
+        <li>Create a key below and allow that address. Requests from anywhere else are refused.</li>
+        <li>Send your first email:</li>
+      </ol>
       <div className="mb-3"><CopyField label="Endpoint" value={`POST ${API_BASE}/emails`} /></div>
       <div className="relative overflow-hidden rounded-xl bg-navy">
         <div className="absolute right-2 top-2"><CopyButton value={curl} label="example" /></div>
@@ -110,6 +110,7 @@ function KeysCard({ domains }: { domains: { id: string; name: string }[] }) {
   const qc = useQueryClient();
   const [creating, setCreating] = useState(false);
   const [revoking, setRevoking] = useState<ApiKey | null>(null);
+  const [editing, setEditing] = useState<ApiKey | null>(null);
   const keys = useQuery({ queryKey: ["api-keys"], queryFn: emailApi.keys });
   const revoke = useMutation({
     mutationFn: (id: string) => emailApi.revokeKey(id),
@@ -119,7 +120,7 @@ function KeysCard({ domains }: { domains: { id: string; name: string }[] }) {
   const domainName = (id: string | null) => (id ? domains.find((d) => d.id === id)?.name ?? "One domain" : "All domains");
 
   return (
-    <Card title="API keys" subtitle="Each key can send as any address on your domains, or only on the one you choose."
+    <Card title="API keys" subtitle="Each key works only from the IP addresses you allow. Creating or changing one needs your password, and the account owner gets an email."
       actions={<Button onClick={() => setCreating(true)}>Create key</Button>}>
       {keys.isError && <InlineAlert>{errorMessage(keys.error)}</InlineAlert>}
       {keys.data && active.length === 0 && <p className="py-4 text-center text-muted">No keys yet.</p>}
@@ -127,21 +128,30 @@ function KeysCard({ domains }: { domains: { id: string; name: string }[] }) {
         <ul className="m-0 list-none p-0">
           {active.map((k) => (
             <li key={k.id} className="flex flex-wrap items-center gap-3 border-t border-border py-3 first:border-t-0">
-              <div className="min-w-0 flex-1">
+              <div className="min-w-0 flex-1 basis-full sm:basis-0">
                 <div className="text-[14.5px] font-bold">{k.name}</div>
                 <div className="break-all font-mono text-[12.5px] text-muted">{k.prefix}… · {domainName(k.domain_id)}</div>
-                <div className="text-[13px] text-muted sm:hidden">Last used: {timeAgo(k.last_used_at)}</div>
+                <div className="mt-1 break-words text-[13px] text-muted">
+                  Allowed: {k.allowed_ips.length
+                    ? <span className="font-mono text-[12.5px] text-text">{k.allowed_ips.map(shortIp).join(", ")}</span>
+                    : <span className="font-semibold text-danger">no addresses yet, so it cannot send</span>}
+                </div>
+                <div className="text-[13px] text-muted sm:hidden">Last used: {lastUsed(k)}</div>
               </div>
               <div className="hidden text-right text-[13px] text-muted sm:block">
                 <div>Created {formatDate(k.created_at)}</div>
-                <div>Last used: {timeAgo(k.last_used_at)}</div>
+                <div>Last used: {lastUsed(k)}</div>
               </div>
-              <Button variant="secondary" onClick={() => setRevoking(k)}>Revoke</Button>
+              <div className="flex gap-2">
+                <Button variant="secondary" onClick={() => setEditing(k)}>Allowed IPs</Button>
+                <Button variant="danger-outline" onClick={() => setRevoking(k)}>Revoke</Button>
+              </div>
             </li>
           ))}
         </ul>
       )}
       <CreateKeyDialog open={creating} onClose={() => setCreating(false)} domains={domains} />
+      {editing && <EditIpsDialog apiKey={editing} onClose={() => setEditing(null)} />}
       <Dialog open={!!revoking} onClose={() => setRevoking(null)} title={`Revoke "${revoking?.name}"?`}>
         <p className="mt-0 text-[14.5px] text-muted">
           Apps using this key stop sending straight away. This cannot be undone; you can create a new key.
@@ -158,18 +168,68 @@ function KeysCard({ domains }: { domains: { id: string; name: string }[] }) {
   );
 }
 
+/** 203.0.113.7/32 reads as 203.0.113.7. */
+const shortIp = (net: string) => net.replace(/\/(32|128)$/, "");
+const lastUsed = (k: ApiKey) => (k.last_used_at ? `${timeAgo(k.last_used_at)} from ${k.last_used_ip ?? "?"}` : "Never");
+const parseIps = (text: string) => text.split(/[\s,;]+/).map((s) => s.trim()).filter(Boolean);
+
+function IpsField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  return (
+    <label className="block">
+      <span className="mb-1.5 block text-[13.5px] font-semibold text-muted">Allowed IP addresses</span>
+      <textarea className="input min-h-[84px] font-mono text-[14px]" placeholder={"203.0.113.7\n198.51.100.0/24"}
+        value={value} onChange={(e) => onChange(e.target.value)} required />
+      <span className="mt-1 block text-[13px] text-muted">
+        One per line: your server's public address, or a range like 198.51.100.0/24. Find it by running{" "}
+        <code className="font-mono">curl {API_BASE}/ip</code> on the server.
+      </span>
+    </label>
+  );
+}
+
+function EditIpsDialog({ apiKey, onClose }: { apiKey: ApiKey; onClose: () => void }) {
+  const qc = useQueryClient();
+  const [ips, setIps] = useState(apiKey.allowed_ips.map(shortIp).join("\n"));
+  const [password, setPassword] = useState("");
+  const save = useMutation({
+    mutationFn: () => emailApi.updateKey(apiKey.id, { allowed_ips: parseIps(ips), password }),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["api-keys"] }); onClose(); },
+  });
+  const submit = (e: FormEvent) => { e.preventDefault(); save.mutate(); };
+  return (
+    <Dialog open onClose={onClose} title={`Allowed IPs for "${apiKey.name}"`}>
+      <form onSubmit={submit} className="flex flex-col gap-3.5">
+        <IpsField value={ips} onChange={setIps} />
+        <PasswordField label="Your KitoMail password" name="confirm-password" autoComplete="current-password" required
+          value={password} onChange={(e) => setPassword(e.target.value)} hint="To confirm it is you. The account owner is told about the change." />
+        {save.isError && <InlineAlert>{errorMessage(save.error)}</InlineAlert>}
+        <div className="mt-1 flex justify-end gap-2.5">
+          <Button type="button" variant="secondary" onClick={onClose}>Cancel</Button>
+          <Button type="submit" loading={save.isPending} disabled={!parseIps(ips).length || !password}>Save</Button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
 function CreateKeyDialog({ open, onClose, domains }:
   { open: boolean; onClose: () => void; domains: { id: string; name: string }[] }) {
   const qc = useQueryClient();
   const [name, setName] = useState("");
   const [domainId, setDomainId] = useState("");
+  const [ips, setIps] = useState("");
+  const [password, setPassword] = useState("");
   const [created, setCreated] = useState<ApiKeyCreated | null>(null);
   const create = useMutation({
-    mutationFn: () => emailApi.createKey({ name: name.trim(), domain_id: domainId || null }),
+    mutationFn: () => emailApi.createKey({ name: name.trim(), domain_id: domainId || null, allowed_ips: parseIps(ips),
+      password }),
     onSuccess: (k) => { setCreated(k); qc.invalidateQueries({ queryKey: ["api-keys"] }); },
   });
-  const close = () => { setName(""); setDomainId(""); setCreated(null); create.reset(); onClose(); };
-  const submit = (e: FormEvent) => { e.preventDefault(); if (name.trim()) create.mutate(); };
+  const close = () => {
+    setName(""); setDomainId(""); setIps(""); setPassword(""); setCreated(null); create.reset(); onClose();
+  };
+  const ready = name.trim() && parseIps(ips).length > 0 && password;
+  const submit = (e: FormEvent) => { e.preventDefault(); if (ready) create.mutate(); };
 
   if (created) {
     return (
@@ -192,10 +252,14 @@ function CreateKeyDialog({ open, onClose, domains }:
           <option value="">All my domains</option>
           {domains.map((d) => <option key={d.id} value={d.id}>Only {d.name}</option>)}
         </Select>
+        <IpsField value={ips} onChange={setIps} />
+        <PasswordField label="Your KitoMail password" name="confirm-password" autoComplete="current-password" required
+          value={password} onChange={(e) => setPassword(e.target.value)}
+          hint="To confirm it is you. The account owner gets an email about every new key." />
         {create.isError && <InlineAlert>{errorMessage(create.error)}</InlineAlert>}
         <div className="mt-1 flex justify-end gap-2.5">
           <Button type="button" variant="secondary" onClick={close}>Cancel</Button>
-          <Button type="submit" loading={create.isPending} disabled={!name.trim()}>Create key</Button>
+          <Button type="submit" loading={create.isPending} disabled={!ready}>Create key</Button>
         </div>
       </form>
     </Dialog>

@@ -7,6 +7,7 @@ import re
 import smtplib
 import ssl
 import uuid
+from datetime import timedelta, timezone
 from email.message import EmailMessage
 from email.utils import formataddr, formatdate
 
@@ -14,7 +15,11 @@ from app.config import settings
 from app.core.logging import log
 from app.core.time import utcnow
 from app.db.session import SyncSessionLocal
-from app.modules.transactional.models import ApiMessage
+from app.modules.accounts.models import Account
+from app.modules.auth.models import User
+from app.modules.notifications import templates
+from app.modules.notifications.email import send_template
+from app.modules.transactional.models import ApiKey, ApiMessage
 from app.workers.celery_app import celery
 
 MAX_ATTEMPTS = 6
@@ -138,3 +143,26 @@ def _finish(message_id: uuid.UUID, status: str, error: str | None = None, queue_
         m.content = None   # the body is not kept once the mail server has it (or it failed for good)
         if status == "sent":
             m.sent_at = utcnow()
+
+
+EAT = timezone(timedelta(hours=3), "EAT")
+
+
+@celery.task(name="app.workers.tasks.transactional.key_alert", autoretry_for=(OSError,), retry_backoff=30,
+             max_retries=5)
+def key_alert(payload: dict) -> None:
+    """Tell the account owner, and whoever made the change, that a key was created or opened to new addresses."""
+    with SyncSessionLocal() as s:
+        key = s.get(ApiKey, uuid.UUID(payload["key_id"]))
+        account = s.get(Account, key.account_id) if key else None
+        if key is None or account is None:
+            return
+        by = s.get(User, uuid.UUID(payload["by_user_id"])) if payload.get("by_user_id") else None
+        owner = s.get(User, account.owner_user_id)
+        people = {u.email.lower(): u for u in (by, owner) if u is not None}
+        when = (key.created_at if payload["action"] == "created" else utcnow()).astimezone(EAT)
+        details = (account.name, payload["action"], key.name, by.email if by else "Someone",
+                   when.strftime("%d %b %Y, %H:%M EAT"), list(key.allowed_ips))
+        recipients = [(u.email, u.full_name) for u in people.values()]
+    for to, full_name in recipients:
+        send_template(to, templates.api_key_alert(full_name, *details, f"{settings.app_origin}/email-api"))

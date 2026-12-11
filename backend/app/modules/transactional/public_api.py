@@ -6,13 +6,13 @@ Mounted on the main app at /v1. Authentication is an API key, not a user session
 import uuid
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, FastAPI, Header, Query, status
+from fastapi import APIRouter, Depends, FastAPI, Header, Query, Request, status
 
 from app.core.deps import DB
 from app.core.errors import install_handlers
 
-from . import service
-from .schemas import EmailAccepted, EmailList, EmailOut, SendEmail, SendingDomain, Usage
+from . import ips, service
+from .schemas import CallerIp, EmailAccepted, EmailList, EmailOut, SendEmail, SendingDomain, Usage
 
 DESCRIPTION = """
 Send email from your own domain with one HTTP request: order confirmations, receipts, one-time codes,
@@ -29,13 +29,24 @@ Authorization: Bearer km_live_xxxxxxxxxxxxxxxx
 
 Keep keys secret: use them only from your server, never in a browser or mobile app.
 
+### Allowed IP addresses
+Every key lists the IP addresses (or ranges, such as `203.0.113.0/24`) allowed to use it. Requests from anywhere
+else are refused with `403 ip_not_allowed`, so a leaked key is useless to whoever finds it. To see the address your
+server calls from, run this on that server:
+
+```
+curl https://api.kitomailer.com/v1/ip
+```
+
+Then add it to the key under **Email API** in the dashboard. Your server needs a fixed outgoing address; most VPS
+and cloud servers have one.
+
 ### Sending domains
 The `from` address must be on a domain you added to KitoMail and whose DNS setup is complete. SPF and DKIM
 are already in place for it, so your mail is signed and trusted by Gmail, Outlook and others.
 
 ### Limits
-* **Daily:** each recipient (to, cc and bcc) counts once. Trial plans send up to 100 a day, paid plans up to
-  1,000. New accounts start lower (100 a day in the first week, 300 in the second). The count resets at
+* **Daily:** up to 1,000 recipients a day; each recipient (to, cc and bcc) counts once. The count resets at
   midnight UTC. See `GET /v1/usage`.
 * **Rate:** up to 10 requests per second per key.
 * **Size:** up to 50 recipients and 10 MB per email, attachments included.
@@ -55,7 +66,7 @@ Every error has the same shape and an HTTP status that tells you what to do:
 |---|---|
 | 400 / 422 | The request is not valid. Fix it before retrying. |
 | 401 | Missing, wrong or revoked API key. |
-| 403 | This sender, domain or account may not send right now. |
+| 403 | This IP address, sender, domain or account may not send right now. |
 | 429 | Daily limit or rate limit reached. Retry after the reset, or slow down. |
 | 5xx | Our side. Retry with the same `Idempotency-Key`. |
 
@@ -70,16 +81,16 @@ TAGS = [
 ]
 
 
-async def caller(db: DB, authorization: Annotated[str | None, Header(
+async def caller(request: Request, db: DB, authorization: Annotated[str | None, Header(
         description="Bearer km_live_... (your API key)")] = None) -> service.Caller:
-    return await service.authenticate(db, authorization)
+    return await service.authenticate(db, authorization, ips.client_ip(request))
 
 
 Caller = Annotated[service.Caller, Depends(caller)]
 router = APIRouter()
 
 ERRORS: dict[int | str, dict[str, Any]] = {401: {"description": "Missing or invalid API key"},
-          403: {"description": "Sender or account not allowed"},
+          403: {"description": "IP address, sender or account not allowed"},
           429: {"description": "Daily limit or rate limit reached"}}
 
 
@@ -121,6 +132,13 @@ async def list_domains(c: Caller, db: DB) -> list[SendingDomain]:
 @router.get("/usage", response_model=Usage, tags=["Account"], summary="Today's usage")
 async def get_usage(c: Caller, db: DB) -> Usage:
     return Usage(**await service.usage(db, c.account, c.plan))
+
+
+@router.get("/ip", response_model=CallerIp, tags=["Account"], summary="Your IP address")
+async def my_ip(request: Request) -> CallerIp:
+    """The address your request came from, as the API sees it: add it to your key's allowed IPs.
+    Needs no API key."""
+    return CallerIp(ip=ips.client_ip(request) or "")
 
 
 def create_public_app() -> FastAPI:

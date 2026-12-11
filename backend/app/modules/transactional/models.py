@@ -26,6 +26,9 @@ class ApiKey(Base, IdMixin):
     created_by: Mapped[uuid.UUID | None] = mapped_column()
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_used_ip: Mapped[str | None] = mapped_column(String(45))
+    # Networks (CIDR) allowed to use the key. Empty: nobody, until the owner adds one.
+    allowed_ips: Mapped[list[str]] = mapped_column(ARRAY(Text), default=list, server_default="{}")
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     scopes: Mapped[list[str]] = mapped_column(ARRAY(Text), default=lambda: ["emails:send"])
     expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

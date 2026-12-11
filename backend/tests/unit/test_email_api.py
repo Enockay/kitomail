@@ -1,22 +1,59 @@
 import base64
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
+from types import SimpleNamespace
 
 import pytest
 
 from app.core.errors import AppError
+from app.modules.transactional import ips
 from app.modules.transactional.models import ApiMessage
-from app.modules.transactional.schemas import SendEmail
-from app.modules.transactional.service import _address, daily_limit, day_start
+from app.modules.transactional.schemas import ApiKeyIn, SendEmail
+from app.modules.transactional.service import _address, day_start
 from app.workers.tasks.transactional import _QUEUED_AS, build_mime
 
 NOW = datetime(2026, 12, 12, 15, 30, tzinfo=UTC)
 
 
-def test_new_accounts_ramp_up_to_the_plan_limit():
-    assert daily_limit(1000, NOW - timedelta(days=2), NOW) == 100
-    assert daily_limit(1000, NOW - timedelta(days=10), NOW) == 300
-    assert daily_limit(1000, NOW - timedelta(days=30), NOW) == 1000
-    assert daily_limit(100, NOW - timedelta(days=10), NOW) == 100   # never above the plan
+def test_allowed_ips_are_normalised():
+    assert ips.normalise([" 203.0.113.7 ", "10.1.2.3/24", "2001:db8::1", "203.0.113.7", ""]) == \
+        ["203.0.113.7/32", "10.1.2.0/24", "2001:db8::1/128"]
+
+
+@pytest.mark.parametrize("entries, message", [
+    ([], "at least one"), (["", " "], "at least one"), (["not-an-ip"], "not an IP"),
+    (["0.0.0.0/0"], "too wide"), (["10.0.0.0/8"], "too wide"), (["2001:db8::/16"], "too wide"),
+    ([f"10.0.0.{i}" for i in range(21)], "At most 20"),
+])
+def test_bad_allowlists_are_refused(entries, message):
+    with pytest.raises(ValueError, match=message):
+        ips.normalise(entries)
+
+
+def test_key_needs_an_allowlist():
+    with pytest.raises(ValueError):
+        ApiKeyIn(name="Shop", allowed_ips=[], password="x")
+    assert ApiKeyIn(name="Shop", allowed_ips=["198.51.100.4"], password="x").allowed_ips == ["198.51.100.4/32"]
+
+
+def test_ip_matching():
+    nets = ["203.0.113.0/24", "2001:db8::/48"]
+    assert ips.allowed("203.0.113.200", nets)
+    assert ips.allowed("::ffff:203.0.113.9", nets)          # IPv4 seen through an IPv6 socket
+    assert ips.allowed("2001:db8:0:1::5", nets)
+    assert not ips.allowed("203.0.114.1", nets)
+    assert not ips.allowed(None, nets) and not ips.allowed("garbage", nets)
+    assert not ips.allowed("203.0.113.1", [])                # no allowlist: nobody
+
+
+def _req(peer, real=None):
+    headers = {"x-real-ip": real} if real else {}
+    return SimpleNamespace(client=SimpleNamespace(host=peer), headers=headers)
+
+
+def test_client_ip_trusts_the_forwarded_address_only_from_our_proxy():
+    assert ips.client_ip(_req("172.18.0.5", "198.51.100.4")) == "198.51.100.4"   # via our nginx
+    assert ips.client_ip(_req("198.51.100.9", "1.2.3.4")) == "198.51.100.9"      # direct: header ignored
+    assert ips.client_ip(_req("172.18.0.5")) == "172.18.0.5"
 
 
 def test_day_starts_at_midnight_utc():
@@ -62,3 +99,15 @@ def test_html_only_message():
 
 def test_postfix_queue_id_is_read_from_the_reply():
     assert _QUEUED_AS.search("2.0.0 Ok: queued as 4XkL9Z1abcz").group(1) == "4XkL9Z1abcz"
+
+
+def test_key_alert_email_names_the_key_and_says_what_to_do():
+    from app.modules.notifications.templates import api_key_alert, render
+    e = api_key_alert("Jane Doe", "Acme", "created", "Shop backend", "jane@acme.co.ke", "12 Dec 2026, 10:00 EAT",
+                      ["203.0.113.7/32"], "https://app.kitomailer.com/email-api")
+    html, text = render(e)
+    assert e.subject == "Security alert: new API key on Acme"
+    assert "Shop backend" in text and "203.0.113.7/32" in text and "revoke the key" in text
+    assert "https://app.kitomailer.com/email-api" in html
+    changed = api_key_alert(None, "Acme", "ips_changed", "Shop", "x@y.z", "now", [], "https://a")
+    assert "addresses changed" in changed.subject

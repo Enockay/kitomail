@@ -38,6 +38,7 @@ HANDLERS: dict[str, str] = {
     "setup.link_created": "app.workers.tasks.setup.send_link",
     "setup.welcome_requested": "app.workers.tasks.setup.welcome",
     "api_email.queued": "app.workers.tasks.transactional.deliver",
+    "api_key.alert": "app.workers.tasks.transactional.key_alert",
     "mailbox.sending_paused": "app.workers.tasks.abuse.notify_paused",
     "billing.payment_started": "app.workers.tasks.billing.confirm_payment",
     "billing.payment_succeeded": "app.workers.tasks.billing.send_receipt",

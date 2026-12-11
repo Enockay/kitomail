@@ -1331,7 +1331,8 @@ export interface paths {
         delete: operations["revoke_key_api_v1_api_keys__key_id__delete"];
         options?: never;
         head?: never;
-        patch?: never;
+        /** Update Key */
+        patch: operations["update_key_api_v1_api_keys__key_id__patch"];
         trace?: never;
     };
     "/api/v1/api-emails": {
@@ -1845,6 +1846,8 @@ export interface components {
             prefix: string;
             /** Domain Id */
             domain_id: string | null;
+            /** Allowed Ips */
+            allowed_ips: string[];
             /**
              * Created At
              * Format: date-time
@@ -1852,6 +1855,8 @@ export interface components {
             created_at: string;
             /** Last Used At */
             last_used_at: string | null;
+            /** Last Used Ip */
+            last_used_ip: string | null;
             /** Revoked At */
             revoked_at: string | null;
             /**
@@ -1869,6 +1874,16 @@ export interface components {
              * @description Restrict the key to one domain. Empty: any of yours.
              */
             domain_id?: string | null;
+            /**
+             * Allowed Ips
+             * @description Addresses or ranges (CIDR) that may use the key. At least one.
+             */
+            allowed_ips: string[];
+            /**
+             * Password
+             * @description Your KitoMail password, to confirm it is you.
+             */
+            password: string;
         };
         /** ApiKeyOut */
         ApiKeyOut: {
@@ -1883,6 +1898,8 @@ export interface components {
             prefix: string;
             /** Domain Id */
             domain_id: string | null;
+            /** Allowed Ips */
+            allowed_ips: string[];
             /**
              * Created At
              * Format: date-time
@@ -1890,8 +1907,22 @@ export interface components {
             created_at: string;
             /** Last Used At */
             last_used_at: string | null;
+            /** Last Used Ip */
+            last_used_ip: string | null;
             /** Revoked At */
             revoked_at: string | null;
+        };
+        /** ApiKeyPatch */
+        ApiKeyPatch: {
+            /** Name */
+            name?: string | null;
+            /** Allowed Ips */
+            allowed_ips?: string[] | null;
+            /**
+             * Password
+             * @description Required to change allowed_ips.
+             */
+            password?: string | null;
         };
         /** ApproveIn */
         ApproveIn: {
@@ -2813,11 +2844,9 @@ export interface components {
             sent_today: number;
             /**
              * Daily Limit
-             * @description Your plan's limit, lower for the first weeks of a new account.
+             * @description Your plan's daily limit.
              */
             daily_limit: number;
-            /** Plan Limit */
-            plan_limit: number;
             /**
              * Resets At
              * Format: date-time
@@ -5707,6 +5736,44 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiKeyOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_key_api_v1_api_keys__key_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-account-id"?: string | null;
+                authorization?: string | null;
+            };
+            path: {
+                key_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApiKeyPatch"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

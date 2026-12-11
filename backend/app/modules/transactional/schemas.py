@@ -5,6 +5,8 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from . import ips
+
 MAX_RECIPIENTS = 50
 MAX_ATTACHMENTS = 10
 MAX_TOTAL_BYTES = 10 * 1024 * 1024
@@ -102,9 +104,12 @@ class SendingDomain(BaseModel):
 
 class Usage(BaseModel):
     sent_today: int = Field(description="Recipients counted today (UTC).")
-    daily_limit: int = Field(description="Your plan's limit, lower for the first weeks of a new account.")
-    plan_limit: int
+    daily_limit: int = Field(description="Your plan's daily limit.")
     resets_at: datetime
+
+
+class CallerIp(BaseModel):
+    ip: str = Field(examples=["203.0.113.7"])
 
 
 # ---- Dashboard -----------------------------------------------------------------------------------------
@@ -112,6 +117,24 @@ class Usage(BaseModel):
 class ApiKeyIn(BaseModel):
     name: str = Field(min_length=1, max_length=80)
     domain_id: uuid.UUID | None = Field(None, description="Restrict the key to one domain. Empty: any of yours.")
+    allowed_ips: list[str] = Field(description="Addresses or ranges (CIDR) that may use the key. At least one.")
+    password: str = Field(min_length=1, max_length=256, description="Your KitoMail password, to confirm it is you.")
+
+    @field_validator("allowed_ips")
+    @classmethod
+    def _ips(cls, v: list[str]) -> list[str]:
+        return ips.normalise(v)
+
+
+class ApiKeyPatch(BaseModel):
+    name: str | None = Field(None, min_length=1, max_length=80)
+    allowed_ips: list[str] | None = None
+    password: str | None = Field(None, max_length=256, description="Required to change allowed_ips.")
+
+    @field_validator("allowed_ips")
+    @classmethod
+    def _ips(cls, v: list[str] | None) -> list[str] | None:
+        return None if v is None else ips.normalise(v)
 
 
 class ApiKeyOut(BaseModel):
@@ -121,8 +144,10 @@ class ApiKeyOut(BaseModel):
     name: str
     prefix: str
     domain_id: uuid.UUID | None
+    allowed_ips: list[str]
     created_at: datetime
     last_used_at: datetime | None
+    last_used_ip: str | None
     revoked_at: datetime | None
 
 
