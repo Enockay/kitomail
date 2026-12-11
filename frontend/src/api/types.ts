@@ -811,7 +811,8 @@ export interface paths {
         /** Accounts */
         get: operations["accounts_api_v1_admin_accounts_get"];
         put?: never;
-        post?: never;
+        /** Create Customer */
+        post: operations["create_customer_api_v1_admin_accounts_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -829,6 +830,245 @@ export interface paths {
         get: operations["account_api_v1_admin_accounts__account_id__get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Customer */
+        patch: operations["update_customer_api_v1_admin_accounts__account_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/admin/accounts/{account_id}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Close */
+        post: operations["close_api_v1_admin_accounts__account_id__close_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/accounts/{account_id}/reopen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reopen */
+        post: operations["reopen_api_v1_admin_accounts__account_id__reopen_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/accounts/{account_id}/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Account Activity */
+        get: operations["account_activity_api_v1_admin_accounts__account_id__activity_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/accounts/{account_id}/notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add Note */
+        post: operations["add_note_api_v1_admin_accounts__account_id__notes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/accounts/{account_id}/notes/{note_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Note */
+        delete: operations["delete_note_api_v1_admin_accounts__account_id__notes__note_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/accounts/{account_id}/members/{user_id}/login-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Login Link */
+        post: operations["login_link_api_v1_admin_accounts__account_id__members__user_id__login_link_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/accounts/{account_id}/members/{user_id}/sign-out": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Sign Out */
+        post: operations["sign_out_api_v1_admin_accounts__account_id__members__user_id__sign_out_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/accounts/{account_id}/members/{user_id}/active": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Member Active */
+        put: operations["member_active_api_v1_admin_accounts__account_id__members__user_id__active_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/accounts/{account_id}/mailboxes/{mailbox_id}/suspended": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Mailbox Suspend */
+        put: operations["mailbox_suspend_api_v1_admin_accounts__account_id__mailboxes__mailbox_id__suspended_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/accounts/{account_id}/mailboxes/{mailbox_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Mailbox Delete */
+        delete: operations["mailbox_delete_api_v1_admin_accounts__account_id__mailboxes__mailbox_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/accounts/{account_id}/mailboxes/{mailbox_id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mailbox Restore */
+        post: operations["mailbox_restore_api_v1_admin_accounts__account_id__mailboxes__mailbox_id__restore_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/accounts/{account_id}/mailboxes/{mailbox_id}/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mailbox Password */
+        post: operations["mailbox_password_api_v1_admin_accounts__account_id__mailboxes__mailbox_id__password_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/accounts/{account_id}/domains/{domain_id}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Domain Retry */
+        post: operations["domain_retry_api_v1_admin_accounts__account_id__domains__domain_id__retry_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/accounts/{account_id}/domains/{domain_id}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Domain Check */
+        post: operations["domain_check_api_v1_admin_accounts__account_id__domains__domain_id__check_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1079,6 +1319,26 @@ export interface components {
             /** Status */
             status: string;
         };
+        /** AccountPatch */
+        AccountPatch: {
+            /** Name */
+            name?: string | null;
+            /** Billing Email */
+            billing_email?: string | null;
+            /** Country */
+            country?: string | null;
+            /** Owner Full Name */
+            owner_full_name?: string | null;
+            /** Owner Email */
+            owner_email?: string | null;
+            /** Owner Phone */
+            owner_phone?: string | null;
+        };
+        /** ActiveIn */
+        ActiveIn: {
+            /** Active */
+            active: boolean;
+        };
         /** AddTimeIn */
         AddTimeIn: {
             /** Plan Code */
@@ -1109,6 +1369,11 @@ export interface components {
         /** AdminAccountDetail */
         AdminAccountDetail: {
             account: components["schemas"]["AdminAccountRow"];
+            profile: components["schemas"]["AdminProfile"];
+            limits: components["schemas"]["AdminLimits"] | null;
+            totals: components["schemas"]["AdminTotals"];
+            /** Notes */
+            notes: components["schemas"]["AdminNoteOut"][];
             /** Members */
             members: components["schemas"]["AdminMember"][];
             /** Domains */
@@ -1126,6 +1391,10 @@ export interface components {
             items: components["schemas"]["AdminAccountRow"][];
             /** Total */
             total: number;
+            /** Counts */
+            counts: {
+                [key: string]: number;
+            };
         };
         /** AdminAccountRow */
         AdminAccountRow: {
@@ -1157,6 +1426,10 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /** Country */
+            country?: string | null;
+            /** Last Login At */
+            last_login_at?: string | null;
         };
         /** AdminActivity */
         AdminActivity: {
@@ -1193,11 +1466,30 @@ export interface components {
             status: string;
             /** Health */
             health: string;
+            /** Dns Mode */
+            dns_mode: string;
+            /** Error */
+            error: string | null;
+            /** Activated At */
+            activated_at: string | null;
+            /** Last Dns Check At */
+            last_dns_check_at: string | null;
             /**
              * Created At
              * Format: date-time
              */
             created_at: string;
+        };
+        /** AdminLimits */
+        AdminLimits: {
+            /** Max Domains */
+            max_domains: number;
+            /** Max Mailboxes */
+            max_mailboxes: number;
+            /** Storage Mb Per Mailbox */
+            storage_mb_per_mailbox: number;
+            /** Outbound Per Day Per Mailbox */
+            outbound_per_day_per_mailbox: number;
         };
         /** AdminMailbox */
         AdminMailbox: {
@@ -1208,8 +1500,19 @@ export interface components {
             id: string;
             /** Address */
             address: string;
+            /** Display Name */
+            display_name: string | null;
             /** Status */
             status: string;
+            /** Desired State */
+            desired_state: string;
+            /** Purge After */
+            purge_after: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
             /** Used Mb */
             used_mb: number;
             /** Quota Mb */
@@ -1230,10 +1533,42 @@ export interface components {
             email: string;
             /** Full Name */
             full_name: string | null;
+            /** Phone */
+            phone: string | null;
             /** Role */
             role: string;
+            /** Is Active */
+            is_active: boolean;
+            /** Email Verified */
+            email_verified: boolean;
+            /** Two Step */
+            two_step: boolean;
+            /** Is Platform Admin */
+            is_platform_admin: boolean;
             /** Last Login At */
             last_login_at: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /** AdminNoteOut */
+        AdminNoteOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Body */
+            body: string;
+            /** Author Email */
+            author_email: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
         };
         /** AdminOverview */
         AdminOverview: {
@@ -1259,6 +1594,33 @@ export interface components {
             mailboxes_paused: number;
             /** Trials Ending Soon */
             trials_ending_soon: number;
+            /** Mrr Kes Cents */
+            mrr_kes_cents: number;
+            /** Revenue Total Cents */
+            revenue_total_cents: number;
+            /** Storage Used Mb */
+            storage_used_mb: number;
+            /** Domains By Status */
+            domains_by_status: {
+                [key: string]: number;
+            };
+            /** Signups Daily */
+            signups_daily: components["schemas"]["DayCount"][];
+            /** Revenue Monthly */
+            revenue_monthly: components["schemas"]["MonthAmount"][];
+            /** Plans */
+            plans: components["schemas"]["PlanCount"][];
+            /** Recent Signups */
+            recent_signups: components["schemas"]["AdminAccountRow"][];
+            /** Recent Payments */
+            recent_payments: components["schemas"]["AdminPayment"][];
+            /** Attention */
+            attention: components["schemas"]["Attention"][];
+        };
+        /** AdminPasswordOut */
+        AdminPasswordOut: {
+            /** Password */
+            password: string | null;
         };
         /** AdminPayment */
         AdminPayment: {
@@ -1334,6 +1696,26 @@ export interface components {
             /** Accounts */
             accounts: number;
         };
+        /** AdminProfile */
+        AdminProfile: {
+            /** Slug */
+            slug: string;
+            /** Billing Email */
+            billing_email: string | null;
+            /** Country */
+            country: string | null;
+            /** Currency */
+            currency: string;
+            /** Trial Ends At */
+            trial_ends_at: string | null;
+            /** Closed At */
+            closed_at: string | null;
+            /**
+             * Owner User Id
+             * Format: uuid
+             */
+            owner_user_id: string;
+        };
         /** AdminSubscription */
         AdminSubscription: {
             /** Plan Name */
@@ -1353,6 +1735,17 @@ export interface components {
              */
             period_end: string;
         };
+        /** AdminTotals */
+        AdminTotals: {
+            /** Lifetime Revenue Cents */
+            lifetime_revenue_cents: number;
+            /** Payments Success */
+            payments_success: number;
+            /** Storage Used Mb */
+            storage_used_mb: number;
+            /** Storage Quota Mb */
+            storage_quota_mb: number;
+        };
         /** ApproveIn */
         ApproveIn: {
             /**
@@ -1360,6 +1753,22 @@ export interface components {
              * @default false
              */
             confirm_destructive: boolean;
+        };
+        /** Attention */
+        Attention: {
+            /** Kind */
+            kind: string;
+            /**
+             * Account Id
+             * Format: uuid
+             */
+            account_id: string;
+            /** Account Name */
+            account_name: string;
+            /** Detail */
+            detail: string;
+            /** At */
+            at: string | null;
         };
         /** AuditOut */
         AuditOut: {
@@ -1442,6 +1851,11 @@ export interface components {
             /** Checkout Url */
             checkout_url: string;
         };
+        /** CloseIn */
+        CloseIn: {
+            /** Reason */
+            reason: string;
+        };
         /**
          * ConnectionIn
          * @description credentials holds the fields the provider's catalog entry lists (GET /dns-providers).
@@ -1490,6 +1904,42 @@ export interface components {
         ConnectionTestIn: {
             /** Domain */
             domain: string;
+        };
+        /** CustomerIn */
+        CustomerIn: {
+            /**
+             * Email
+             * Format: email
+             */
+            email: string;
+            /** Full Name */
+            full_name: string;
+            /** Account Name */
+            account_name: string;
+            /** Country */
+            country?: string | null;
+            /** Phone */
+            phone?: string | null;
+            /**
+             * Plan Code
+             * @default trial
+             */
+            plan_code: string;
+            /**
+             * Send Invite
+             * @default true
+             */
+            send_invite: boolean;
+        };
+        /** DayCount */
+        DayCount: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Count */
+            count: number;
         };
         /** DetectOut */
         DetectOut: {
@@ -1797,6 +2247,20 @@ export interface components {
             /** Accounts */
             accounts: components["schemas"]["AccountBrief"][];
         };
+        /** MonthAmount */
+        MonthAmount: {
+            /** Month */
+            month: string;
+            /** Amount Cents */
+            amount_cents: number;
+            /** Payments */
+            payments: number;
+        };
+        /** NoteIn */
+        NoteIn: {
+            /** Body */
+            body: string;
+        };
         /** PasswordIn */
         PasswordIn: {
             /**
@@ -1883,6 +2347,17 @@ export interface components {
             max_aliases: number;
             /** Storage Mb Per Mailbox */
             storage_mb_per_mailbox: number;
+        };
+        /** PlanCount */
+        PlanCount: {
+            /** Code */
+            code: string;
+            /** Name */
+            name: string;
+            /** Accounts */
+            accounts: number;
+            /** Price Kes Cents */
+            price_kes_cents: number;
         };
         /** PlanOut */
         PlanOut: {
@@ -2092,6 +2567,11 @@ export interface components {
         SuspendIn: {
             /** Reason */
             reason: string;
+        };
+        /** SuspendedIn */
+        SuspendedIn: {
+            /** Suspended */
+            suspended: boolean;
         };
         /** TokenIn */
         TokenIn: {
@@ -3894,6 +4374,41 @@ export interface operations {
             };
         };
     };
+    create_customer_api_v1_admin_accounts_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CustomerIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminAccountDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     account_api_v1_admin_accounts__account_id__get: {
         parameters: {
             query?: never;
@@ -3914,6 +4429,529 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AdminAccountDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_customer_api_v1_admin_accounts__account_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                account_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccountPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminAccountDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    close_api_v1_admin_accounts__account_id__close_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                account_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CloseIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminAccountDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reopen_api_v1_admin_accounts__account_id__reopen_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                account_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminAccountDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    account_activity_api_v1_admin_accounts__account_id__activity_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                account_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminActivity"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_note_api_v1_admin_accounts__account_id__notes_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                account_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NoteIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminAccountDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_note_api_v1_admin_accounts__account_id__notes__note_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                account_id: string;
+                note_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminAccountDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    login_link_api_v1_admin_accounts__account_id__members__user_id__login_link_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                account_id: string;
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sign_out_api_v1_admin_accounts__account_id__members__user_id__sign_out_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                account_id: string;
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    member_active_api_v1_admin_accounts__account_id__members__user_id__active_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                account_id: string;
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ActiveIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminAccountDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mailbox_suspend_api_v1_admin_accounts__account_id__mailboxes__mailbox_id__suspended_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                account_id: string;
+                mailbox_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SuspendedIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminAccountDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mailbox_delete_api_v1_admin_accounts__account_id__mailboxes__mailbox_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                account_id: string;
+                mailbox_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminAccountDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mailbox_restore_api_v1_admin_accounts__account_id__mailboxes__mailbox_id__restore_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                account_id: string;
+                mailbox_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminAccountDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mailbox_password_api_v1_admin_accounts__account_id__mailboxes__mailbox_id__password_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                account_id: string;
+                mailbox_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminPasswordOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    domain_retry_api_v1_admin_accounts__account_id__domains__domain_id__retry_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                account_id: string;
+                domain_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminAccountDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    domain_check_api_v1_admin_accounts__account_id__domains__domain_id__check_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                account_id: string;
+                domain_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */

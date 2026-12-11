@@ -40,3 +40,13 @@ def send_reset_email(payload: dict) -> None:
     if issued:
         email, name, raw = issued
         send_template(email, templates.reset_password(name, f"{settings.app_origin}/reset-password?token={raw}"))
+
+
+@celery.task(name="app.workers.tasks.auth.send_invite_email", autoretry_for=(OSError,),
+             retry_backoff=30, max_retries=5)
+def send_invite_email(payload: dict) -> None:
+    issued = _issue(payload["user_id"], "invite")
+    if issued:
+        email, name, raw = issued
+        send_template(email, templates.invite(name, payload.get("account_name") or "KitoMail",
+                                              f"{settings.app_origin}/reset-password?token={raw}"))

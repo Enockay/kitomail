@@ -48,4 +48,4 @@ class OneTimeToken(Base, IdMixin):
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
-    __table_args__ = (CheckConstraint("purpose in ('verify_email','reset_password')", name="purpose"),)
+    __table_args__ = (CheckConstraint("purpose in ('verify_email','reset_password','invite')", name="purpose"),)

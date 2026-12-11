@@ -123,9 +123,9 @@ async def logout(db: AsyncSession, raw: str | None) -> None:
         await _revoke_family(db, tok.family_id)
 
 
-async def _consume(db: AsyncSession, raw: str, purpose: str) -> OneTimeToken:
+async def _consume(db: AsyncSession, raw: str, *purposes: str) -> OneTimeToken:
     tok = await db.scalar(select(OneTimeToken).where(OneTimeToken.token_hash == hash_token(raw),
-                                                     OneTimeToken.purpose == purpose).with_for_update())
+                                                     OneTimeToken.purpose.in_(purposes)).with_for_update())
     if tok is None or tok.used_at is not None or tok.expires_at <= utcnow():
         raise AppError("This link is invalid or has expired. Request a new one.")
     tok.used_at = utcnow()
@@ -153,11 +153,13 @@ async def request_reset(db: AsyncSession, email: str) -> None:
 
 
 async def reset_password(db: AsyncSession, raw: str, new_password: str, client: ClientInfo) -> None:
-    tok = await _consume(db, raw, "reset_password")
+    tok = await _consume(db, raw, "reset_password", "invite")
     user = await db.get(User, tok.user_id)
     if user is None:
         raise AppError("This link is invalid or has expired. Request a new one.")
     user.password_hash = hash_password(new_password)
+    if tok.purpose == "invite" and user.email_verified_at is None:
+        user.email_verified_at = utcnow()   # the link reached their inbox, which proves the address
     await db.execute(update(RefreshToken).where(RefreshToken.user_id == user.id,
                                                 RefreshToken.revoked_at.is_(None))
                      .values(revoked_at=utcnow()))

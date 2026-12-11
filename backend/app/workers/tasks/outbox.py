@@ -18,6 +18,7 @@ from app.workers.celery_app import celery
 HANDLERS: dict[str, str] = {
     "user.registered": "app.workers.tasks.auth.send_verification_email",
     "user.reset_requested": "app.workers.tasks.auth.send_reset_email",
+    "user.invited": "app.workers.tasks.auth.send_invite_email",
     "domain.created": "app.workers.tasks.domains.prepare_engine",
     "domain.engine_ready": "app.workers.tasks.dns.build_plan",
     "dns.plan_requested": "app.workers.tasks.dns.build_plan",

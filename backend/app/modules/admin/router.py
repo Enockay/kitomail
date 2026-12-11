@@ -35,6 +35,102 @@ async def account(account_id: uuid.UUID, ctx: PlatformAdmin, db: DB) -> s.AdminA
     return await service.account_detail(db, account_id)
 
 
+@router.post("/accounts", response_model=s.AdminAccountDetail, status_code=201)
+async def create_customer(body: s.CustomerIn, request: Request, ctx: PlatformAdmin, db: DB) -> s.AdminAccountDetail:
+    return await service.create_customer(db, body, ctx.actor(request))
+
+
+@router.patch("/accounts/{account_id}", response_model=s.AdminAccountDetail)
+async def update_customer(account_id: uuid.UUID, body: s.AccountPatch, request: Request, ctx: PlatformAdmin,
+                          db: DB) -> s.AdminAccountDetail:
+    return await service.update_account(db, account_id, body, _on(ctx, request, account_id))
+
+
+@router.post("/accounts/{account_id}/close", response_model=s.AdminAccountDetail)
+async def close(account_id: uuid.UUID, body: s.CloseIn, request: Request, ctx: PlatformAdmin,
+                db: DB) -> s.AdminAccountDetail:
+    return await service.close_account(db, account_id, body.reason, _on(ctx, request, account_id))
+
+
+@router.post("/accounts/{account_id}/reopen", response_model=s.AdminAccountDetail)
+async def reopen(account_id: uuid.UUID, request: Request, ctx: PlatformAdmin, db: DB) -> s.AdminAccountDetail:
+    return await service.reopen_account(db, account_id, _on(ctx, request, account_id))
+
+
+@router.get("/accounts/{account_id}/activity", response_model=list[s.AdminActivity])
+async def account_activity(account_id: uuid.UUID, ctx: PlatformAdmin, db: DB,
+                           limit: int = Query(200, ge=1, le=500)) -> list[s.AdminActivity]:
+    return await service.account_activity(db, account_id, limit)
+
+
+@router.post("/accounts/{account_id}/notes", response_model=s.AdminAccountDetail)
+async def add_note(account_id: uuid.UUID, body: s.NoteIn, request: Request, ctx: PlatformAdmin,
+                   db: DB) -> s.AdminAccountDetail:
+    return await service.add_note(db, account_id, body.body, _on(ctx, request, account_id))
+
+
+@router.delete("/accounts/{account_id}/notes/{note_id}", response_model=s.AdminAccountDetail)
+async def delete_note(account_id: uuid.UUID, note_id: uuid.UUID, ctx: PlatformAdmin, db: DB) -> s.AdminAccountDetail:
+    return await service.delete_note(db, account_id, note_id)
+
+
+@router.post("/accounts/{account_id}/members/{user_id}/login-link", status_code=204)
+async def login_link(account_id: uuid.UUID, user_id: uuid.UUID, request: Request, ctx: PlatformAdmin,
+                     db: DB) -> Response:
+    await service.send_login_link(db, account_id, user_id, _on(ctx, request, account_id))
+    return Response(status_code=204)
+
+
+@router.post("/accounts/{account_id}/members/{user_id}/sign-out", status_code=204)
+async def sign_out(account_id: uuid.UUID, user_id: uuid.UUID, request: Request, ctx: PlatformAdmin,
+                   db: DB) -> Response:
+    await service.sign_out_everywhere(db, account_id, user_id, _on(ctx, request, account_id))
+    return Response(status_code=204)
+
+
+@router.put("/accounts/{account_id}/members/{user_id}/active", response_model=s.AdminAccountDetail)
+async def member_active(account_id: uuid.UUID, user_id: uuid.UUID, body: s.ActiveIn, request: Request,
+                        ctx: PlatformAdmin, db: DB) -> s.AdminAccountDetail:
+    return await service.set_member_active(db, account_id, user_id, body.active, _on(ctx, request, account_id))
+
+
+@router.put("/accounts/{account_id}/mailboxes/{mailbox_id}/suspended", response_model=s.AdminAccountDetail)
+async def mailbox_suspend(account_id: uuid.UUID, mailbox_id: uuid.UUID, body: s.SuspendedIn, request: Request,
+                          ctx: PlatformAdmin, db: DB) -> s.AdminAccountDetail:
+    return await service.mailbox_suspend(db, account_id, mailbox_id, body.suspended, _on(ctx, request, account_id))
+
+
+@router.delete("/accounts/{account_id}/mailboxes/{mailbox_id}", response_model=s.AdminAccountDetail)
+async def mailbox_delete(account_id: uuid.UUID, mailbox_id: uuid.UUID, request: Request, ctx: PlatformAdmin,
+                         db: DB) -> s.AdminAccountDetail:
+    return await service.mailbox_delete(db, account_id, mailbox_id, _on(ctx, request, account_id))
+
+
+@router.post("/accounts/{account_id}/mailboxes/{mailbox_id}/restore", response_model=s.AdminAccountDetail)
+async def mailbox_restore(account_id: uuid.UUID, mailbox_id: uuid.UUID, request: Request, ctx: PlatformAdmin,
+                          db: DB) -> s.AdminAccountDetail:
+    return await service.mailbox_restore(db, account_id, mailbox_id, _on(ctx, request, account_id))
+
+
+@router.post("/accounts/{account_id}/mailboxes/{mailbox_id}/password", response_model=s.AdminPasswordOut)
+async def mailbox_password(account_id: uuid.UUID, mailbox_id: uuid.UUID, request: Request, ctx: PlatformAdmin,
+                           db: DB) -> s.AdminPasswordOut:
+    return await service.mailbox_password(db, account_id, mailbox_id, _on(ctx, request, account_id))
+
+
+@router.post("/accounts/{account_id}/domains/{domain_id}/retry", response_model=s.AdminAccountDetail)
+async def domain_retry(account_id: uuid.UUID, domain_id: uuid.UUID, request: Request, ctx: PlatformAdmin,
+                       db: DB) -> s.AdminAccountDetail:
+    return await service.domain_retry(db, account_id, domain_id, _on(ctx, request, account_id))
+
+
+@router.post("/accounts/{account_id}/domains/{domain_id}/check", status_code=202)
+async def domain_check(account_id: uuid.UUID, domain_id: uuid.UUID, request: Request, ctx: PlatformAdmin,
+                       db: DB) -> Response:
+    await service.domain_check(db, account_id, domain_id, _on(ctx, request, account_id))
+    return Response(status_code=202)
+
+
 @router.post("/accounts/{account_id}/add-time", response_model=s.AdminAccountDetail)
 async def add_time(account_id: uuid.UUID, body: s.AddTimeIn, request: Request, ctx: PlatformAdmin,
                    db: DB) -> s.AdminAccountDetail:

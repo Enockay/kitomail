@@ -8,7 +8,8 @@ from app.core.time import utcnow
 
 from .models import OneTimeToken
 
-TTL = {"verify_email": timedelta(days=2), "reset_password": timedelta(hours=1)}
+TTL = {"verify_email": timedelta(days=2), "reset_password": timedelta(hours=1),
+       "invite": timedelta(days=7)}   # set-password link for a customer an admin created
 
 
 def build_one_time_token(user_id: uuid.UUID, purpose: str) -> tuple[OneTimeToken, str]:

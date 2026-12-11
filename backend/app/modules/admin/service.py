@@ -5,29 +5,36 @@ Runs in a session where the caller is a verified platform admin and the platform
 """
 
 import uuid
-from datetime import datetime, timedelta
+from collections.abc import Sequence
+from datetime import date, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, literal_column, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.errors import AppError, NotFound
+from app.core.errors import AppError, Conflict, NotFound
 from app.core.ids import uuid7
 from app.core.time import utcnow
 from app.modules.abuse import service as abuse
+from app.modules.accounts import service as accounts_service
 from app.modules.accounts.models import Account, Membership
 from app.modules.audit.models import AuditLog
 from app.modules.audit.service import Actor, record
-from app.modules.auth.models import User
+from app.modules.auth import events as auth_events
+from app.modules.auth.models import RefreshToken, User
 from app.modules.billing import events as billing_events
 from app.modules.billing.models import Payment, Plan, Subscription
 from app.modules.billing.periods import REMIND_BEFORE
+from app.modules.dns import service as dns_service
+from app.modules.domains import service as domains_service
 from app.modules.domains.models import Domain
+from app.modules.mailboxes import service as mailboxes_service
 from app.modules.mailboxes.models import Mailbox
+from app.modules.mailboxes.schemas import MailboxPatch
 from app.modules.outbox.service import publish
 
 from . import schemas as s
-from .models import Setting
+from .models import AdminNote, Setting
 from .rules import SETTING_SHOW_PRICES, granted_period, granted_status, restored_status
 
 
@@ -48,13 +55,27 @@ async def overview(db: AsyncSession) -> s.AdminOverview:
 
     paid_until = (select(Subscription.account_id, func.max(Subscription.period_end).label("end"))
                   .group_by(Subscription.account_id).subquery())
+    trials_soon = (select(Account.id, Account.name, paid_until.c.end)
+                   .join(paid_until, paid_until.c.account_id == Account.id)
+                   .where(Account.status == "trial", paid_until.c.end > now, paid_until.c.end <= now + REMIND_BEFORE)
+                   .order_by(paid_until.c.end))
+    trials_soon_rows = (await db.execute(trials_soon)).all()
+
+    plan_rows = (await db.execute(
+        select(Plan.code, Plan.name, Plan.price_kes_cents, func.count(Account.id))
+        .outerjoin(Account, (Account.plan_id == Plan.id) & (Account.status != "closed"))
+        .group_by(Plan.id).order_by(Plan.sort_order))).all()
+    mrr = int(await db.scalar(select(func.coalesce(func.sum(Plan.price_kes_cents), 0))
+                              .join(Account, Account.plan_id == Plan.id).where(Account.status == "active")) or 0)
+    domains_by_status: dict[str, int] = {st: n for st, n in (await db.execute(
+        select(Domain.status, func.count()).where(Domain.deleted_at.is_(None)).group_by(Domain.status))).all()}
+
     return s.AdminOverview(
         accounts_total=sum(by_status.values()),
         accounts_by_status=by_status,
         signups_last_7_days=await db.scalar(select(func.count()).select_from(Account)
                                             .where(Account.created_at >= now - timedelta(days=7))) or 0,
-        domains_active=await db.scalar(select(func.count()).select_from(Domain).where(
-            Domain.deleted_at.is_(None), Domain.status.in_(("active", "degraded")))) or 0,
+        domains_active=domains_by_status.get("active", 0) + domains_by_status.get("degraded", 0),
         mailboxes_total=await db.scalar(select(func.count()).select_from(Mailbox)
                                         .where(Mailbox.deleted_at.is_(None))) or 0,
         revenue_this_month_cents=await revenue(this_month, now + timedelta(days=1)),
@@ -63,10 +84,79 @@ async def overview(db: AsyncSession) -> s.AdminOverview:
             Payment.status == "pending", Payment.created_at > now - timedelta(days=2))) or 0,
         mailboxes_paused=await db.scalar(select(func.count()).select_from(Mailbox).where(
             Mailbox.sending_paused_at.is_not(None), Mailbox.deleted_at.is_(None))) or 0,
-        trials_ending_soon=await db.scalar(
-            select(func.count()).select_from(Account).join(paid_until, paid_until.c.account_id == Account.id)
-            .where(Account.status == "trial", paid_until.c.end > now, paid_until.c.end <= now + REMIND_BEFORE)) or 0,
+        trials_ending_soon=len(trials_soon_rows),
+        mrr_kes_cents=mrr,
+        revenue_total_cents=int(await db.scalar(select(func.coalesce(func.sum(Payment.amount_cents), 0))
+                                                .where(Payment.status == "success")) or 0),
+        storage_used_mb=int(await db.scalar(select(func.coalesce(func.sum(Mailbox.used_mb), 0))
+                                            .where(Mailbox.deleted_at.is_(None))) or 0),
+        domains_by_status=domains_by_status,
+        signups_daily=await _signups_daily(db, now),
+        revenue_monthly=await _revenue_monthly(db, now),
+        plans=[s.PlanCount(code=c, name=n, price_kes_cents=p, accounts=k) for c, n, p, k in plan_rows],
+        recent_signups=[_row(r) for r in (await db.execute(
+            _account_rows().order_by(Account.created_at.desc()).limit(6))).all()],
+        recent_payments=await payments(db, None, 6),
+        attention=await _attention(db, now, trials_soon_rows),
     )
+
+
+LOCAL_TZ = "Africa/Nairobi"   # day and month buckets follow the customers' clock
+
+
+async def _signups_daily(db: AsyncSession, now: datetime, days: int = 30) -> list[s.DayCount]:
+    local_day = func.date(func.timezone(LOCAL_TZ, Account.created_at))
+    rows: dict[date, int] = {d: int(n) for d, n in (await db.execute(select(local_day, func.count()).where(
+        Account.created_at >= now - timedelta(days=days + 1)).group_by(local_day))).all()}
+    today = await db.scalar(select(func.date(func.timezone(LOCAL_TZ, func.now())))) or now.date()
+    return [s.DayCount(day=d, count=int(rows.get(d, 0)))
+            for d in (today - timedelta(days=i) for i in range(days - 1, -1, -1))]
+
+
+async def _revenue_monthly(db: AsyncSession, now: datetime, months: int = 6) -> list[s.MonthAmount]:
+    month = func.to_char(func.timezone(LOCAL_TZ, Payment.paid_at), literal_column("'YYYY-MM'"))
+    since = _month_start(now - timedelta(days=31 * (months - 1)))
+    rows = {m: (int(a), int(n)) for m, a, n in (await db.execute(
+        select(month, func.sum(Payment.amount_cents), func.count()).where(
+            Payment.status == "success", Payment.paid_at >= since).group_by(month))).all()}
+    out: list[s.MonthAmount] = []
+    y, m = now.year, now.month
+    keys = []
+    for _ in range(months):
+        keys.append(f"{y:04d}-{m:02d}")
+        y, m = (y, m - 1) if m > 1 else (y - 1, 12)
+    for key in reversed(keys):
+        amount, count = rows.get(key, (0, 0))
+        out.append(s.MonthAmount(month=key, amount_cents=amount, payments=count))
+    return out
+
+
+async def _attention(db: AsyncSession, now: datetime, trials_soon: Sequence[Any]) -> list[s.Attention]:
+    items = [s.Attention(kind="trial_ending", account_id=i, account_name=n, detail="Trial ends soon", at=end)
+             for i, n, end in trials_soon]
+    items += [s.Attention(kind="past_due", account_id=a.id, account_name=a.name, detail="Plan ended, not renewed",
+                          at=a.updated_at) for a in (await db.scalars(
+                              select(Account).where(Account.status == "past_due")
+                              .order_by(Account.updated_at.desc()).limit(10))).all()]
+    items += [s.Attention(kind="payment_failed", account_id=p.account_id, account_name=n,
+                          detail=f"Payment {p.status}: {p.error or 'not completed'}"[:120], at=p.created_at)
+              for p, n in (await db.execute(
+                  select(Payment, Account.name).join(Account, Account.id == Payment.account_id)
+                  .where(Payment.status.in_(("failed", "abandoned")), Payment.created_at > now - timedelta(days=7))
+                  .order_by(Payment.created_at.desc()).limit(10))).all()]
+    items += [s.Attention(kind="domain_error", account_id=d.account_id, account_name=n,
+                          detail=f"{d.name}: {d.error or d.status}"[:120], at=d.updated_at)
+              for d, n in (await db.execute(
+                  select(Domain, Account.name).join(Account, Account.id == Domain.account_id)
+                  .where(Domain.deleted_at.is_(None), Domain.status.in_(("error", "degraded")))
+                  .order_by(Domain.updated_at.desc()).limit(10))).all()]
+    items += [s.Attention(kind="sending_paused", account_id=m.account_id, account_name=n,
+                          detail=f"{m.address}: sending paused", at=m.sending_paused_at)
+              for m, n in (await db.execute(
+                  select(Mailbox, Account.name).join(Account, Account.id == Mailbox.account_id)
+                  .where(Mailbox.sending_paused_at.is_not(None), Mailbox.deleted_at.is_(None))
+                  .order_by(Mailbox.sending_paused_at.desc()).limit(10))).all()]
+    return items[:25]
 
 
 def _account_rows():
@@ -79,16 +169,18 @@ def _account_rows():
                  .where(Mailbox.account_id == Account.id, Mailbox.deleted_at.is_(None))
                  .correlate(Account).scalar_subquery())
     return (select(Account, User.email, User.full_name, Plan.code, Plan.name,
-                   paid_until.label("paid_until"), domains.label("domains"), mailboxes.label("mailboxes"))
+                   paid_until.label("paid_until"), domains.label("domains"), mailboxes.label("mailboxes"),
+                   User.last_login_at)
             .join(User, User.id == Account.owner_user_id)
             .outerjoin(Plan, Plan.id == Account.plan_id))
 
 
 def _row(r: Any) -> s.AdminAccountRow:
-    a, email, full_name, code, plan_name, paid_until, domains, mailboxes = r
+    a, email, full_name, code, plan_name, paid_until, domains, mailboxes, last_login = r
     return s.AdminAccountRow(id=a.id, name=a.name, owner_email=email, owner_name=full_name, status=a.status,
                              plan_code=code, plan_name=plan_name, paid_until=paid_until,
-                             domains=domains or 0, mailboxes=mailboxes or 0, created_at=a.created_at)
+                             domains=domains or 0, mailboxes=mailboxes or 0, created_at=a.created_at,
+                             country=a.country, last_login_at=last_login)
 
 
 async def list_accounts(db: AsyncSession, q: str | None, status: str | None,
@@ -103,7 +195,9 @@ async def list_accounts(db: AsyncSession, q: str | None, status: str | None,
         query = query.where(Account.status == status)
     total = await db.scalar(select(func.count()).select_from(query.subquery())) or 0
     rows = (await db.execute(query.order_by(Account.created_at.desc()).limit(limit).offset(offset))).all()
-    return s.AdminAccountList(items=[_row(r) for r in rows], total=total)
+    counts: dict[str, int] = {st: n for st, n in (await db.execute(
+        select(Account.status, func.count()).group_by(Account.status))).all()}
+    return s.AdminAccountList(items=[_row(r) for r in rows], total=total, counts=counts)
 
 
 async def _account_row(db: AsyncSession, account_id: uuid.UUID) -> s.AdminAccountRow:
@@ -122,25 +216,52 @@ def _payment(p: Payment, plan_name: str, account_name: str) -> s.AdminPayment:
 
 async def account_detail(db: AsyncSession, account_id: uuid.UUID) -> s.AdminAccountDetail:
     row = await _account_row(db, account_id)
+    acc = await db.get(Account, account_id)
+    assert acc is not None
+    plan = await db.get(Plan, acc.plan_id) if acc.plan_id else None
+    now = utcnow()
     members = (await db.execute(select(Membership.role, User).join(User, User.id == Membership.user_id)
                                 .where(Membership.account_id == account_id).order_by(Membership.created_at))).all()
     domains = (await db.scalars(select(Domain).where(Domain.account_id == account_id, Domain.deleted_at.is_(None))
                                 .order_by(Domain.created_at))).all()
-    mailboxes = (await db.scalars(select(Mailbox).where(Mailbox.account_id == account_id,
-                                                        Mailbox.deleted_at.is_(None)).order_by(Mailbox.address))).all()
+    mailboxes = (await db.scalars(select(Mailbox).where(
+        Mailbox.account_id == account_id,
+        or_(Mailbox.deleted_at.is_(None), Mailbox.purge_after > now)).order_by(Mailbox.address))).all()
     subs = (await db.execute(select(Subscription, Plan.name).join(Plan, Plan.id == Subscription.plan_id)
                              .where(Subscription.account_id == account_id)
                              .order_by(Subscription.period_end.desc()).limit(20))).all()
     pays = (await db.execute(select(Payment, Plan.name).join(Plan, Plan.id == Payment.plan_id)
                              .where(Payment.account_id == account_id)
                              .order_by(Payment.created_at.desc()).limit(50))).all()
+    revenue, paid_count = (await db.execute(select(func.coalesce(func.sum(Payment.amount_cents), 0), func.count())
+                                            .where(Payment.account_id == account_id,
+                                                   Payment.status == "success"))).one()
+    notes = (await db.execute(select(AdminNote, User.email).outerjoin(User, User.id == AdminNote.author_id)
+                              .where(AdminNote.account_id == account_id)
+                              .order_by(AdminNote.created_at.desc()).limit(100))).all()
+    live = [m for m in mailboxes if m.deleted_at is None]
     return s.AdminAccountDetail(
         account=row,
-        members=[s.AdminMember(user_id=u.id, email=u.email, full_name=u.full_name, role=role,
-                               last_login_at=u.last_login_at) for role, u in members],
-        domains=[s.AdminDomain(id=d.id, name=d.name, status=d.status, health=d.health, created_at=d.created_at)
-                 for d in domains],
-        mailboxes=[s.AdminMailbox(id=m.id, address=m.address, status=m.status, used_mb=m.used_mb, quota_mb=m.quota_mb,
+        profile=s.AdminProfile(slug=acc.slug, billing_email=acc.billing_email, country=acc.country,
+                               currency=acc.currency, trial_ends_at=acc.trial_ends_at, closed_at=acc.closed_at,
+                               owner_user_id=acc.owner_user_id),
+        limits=s.AdminLimits(max_domains=plan.max_domains, max_mailboxes=plan.max_mailboxes,
+                             storage_mb_per_mailbox=plan.storage_mb_per_mailbox,
+                             outbound_per_day_per_mailbox=plan.outbound_per_day_per_mailbox) if plan else None,
+        totals=s.AdminTotals(lifetime_revenue_cents=int(revenue), payments_success=int(paid_count),
+                             storage_used_mb=sum(m.used_mb for m in live),
+                             storage_quota_mb=sum(m.quota_mb for m in live)),
+        notes=[s.AdminNoteOut(id=n.id, body=n.body, author_email=email, created_at=n.created_at) for n, email in notes],
+        members=[s.AdminMember(user_id=u.id, email=u.email, full_name=u.full_name, phone=u.phone, role=role,
+                               is_active=u.is_active, email_verified=u.email_verified_at is not None,
+                               two_step=u.totp_enabled, is_platform_admin=u.is_platform_admin,
+                               last_login_at=u.last_login_at, created_at=u.created_at) for role, u in members],
+        domains=[s.AdminDomain(id=d.id, name=d.name, status=d.status, health=d.health, dns_mode=d.dns_mode,
+                               error=d.error, activated_at=d.activated_at, last_dns_check_at=d.last_dns_check_at,
+                               created_at=d.created_at) for d in domains],
+        mailboxes=[s.AdminMailbox(id=m.id, address=m.address, display_name=m.display_name, status=m.status,
+                                  desired_state=m.desired_state, purge_after=m.purge_after, created_at=m.created_at,
+                                  used_mb=m.used_mb, quota_mb=m.quota_mb,
                                   sending_paused_at=m.sending_paused_at, sending_paused_reason=m.sending_paused_reason)
                    for m in mailboxes],
         subscriptions=[s.AdminSubscription(plan_name=name, status=sub.status, provider=sub.provider,
@@ -224,6 +345,235 @@ async def restore(db: AsyncSession, account_id: uuid.UUID, actor: Actor) -> s.Ad
     await record(db, actor, "admin.restore", "account", account_id, {"now": account.status})
     await db.flush()
     return await account_detail(db, account_id)
+
+
+# --- Create, edit, close, reopen -------------------------------------------------------------------
+
+async def create_customer(db: AsyncSession, body: s.CustomerIn, actor: Actor) -> s.AdminAccountDetail:
+    """A customer set up by an admin (for example after a sales call). They get an email to choose a password."""
+    from app.core.security import hash_password, new_token
+
+    if await db.scalar(select(User.id).where(User.email == body.email)):
+        raise Conflict("Someone already uses this email. Search for them in Customers.")
+    plan = await _plan(db, body.plan_code)
+    user = User(email=body.email, full_name=body.full_name.strip(), phone=(body.phone or None),
+                password_hash=hash_password(new_token(32)))   # unusable until they set their own
+    db.add(user)
+    await db.flush()
+    account = await accounts_service.create_account(db, owner_id=user.id, name=body.account_name.strip(),
+                                                    billing_email=body.email, country=body.country)
+    if plan.code != "trial":
+        account.plan_id = plan.id
+    if body.send_invite:
+        await publish(db, auth_events.USER_INVITED, "user", user.id,
+                      {"user_id": str(user.id), "account_name": account.name})
+    await record(db, replace_account(actor, account.id), "admin.create_customer", "account", account.id,
+                 {"email": body.email, "plan": plan.code, "invited": body.send_invite})
+    await db.flush()
+    return await account_detail(db, account.id)
+
+
+def _suspend_patch(suspended: bool) -> MailboxPatch:
+    return MailboxPatch(display_name=None, quota_mb=None, suspended=suspended)
+
+
+def replace_account(actor: Actor, account_id: uuid.UUID) -> Actor:
+    return Actor(type=actor.type, id=actor.id, account_id=account_id, ip=actor.ip, user_agent=actor.user_agent)
+
+
+async def update_account(db: AsyncSession, account_id: uuid.UUID, body: s.AccountPatch,
+                         actor: Actor) -> s.AdminAccountDetail:
+    account = await _lock_account(db, account_id)
+    owner = await db.get(User, account.owner_user_id)
+    assert owner is not None
+    data = body.model_dump(exclude_unset=True)
+    changes: dict[str, Any] = {}
+
+    def put(obj: Any, attr: str, key: str, value: Any) -> None:
+        if getattr(obj, attr) != value:
+            changes[key] = [getattr(obj, attr), value]
+            setattr(obj, attr, value)
+
+    if data.get("name"):
+        put(account, "name", "name", data["name"].strip())
+    if "billing_email" in data and data["billing_email"]:
+        put(account, "billing_email", "billing_email", str(data["billing_email"]))
+    if "country" in data:
+        c = (data["country"] or "").strip().upper() or None
+        if c is not None and (len(c) != 2 or not c.isalpha()):
+            raise AppError("Use a two-letter country code, like KE.", {"field": "country"})
+        put(account, "country", "country", c)
+    if data.get("owner_full_name"):
+        put(owner, "full_name", "owner_full_name", data["owner_full_name"].strip())
+    if "owner_phone" in data:
+        put(owner, "phone", "owner_phone", (data["owner_phone"] or "").strip() or None)
+    if data.get("owner_email") and str(data["owner_email"]).lower() != owner.email.lower():
+        new_email = str(data["owner_email"])
+        if await db.scalar(select(User.id).where(User.email == new_email)):
+            raise Conflict("Someone already uses this email.", {"field": "owner_email"})
+        changes["owner_email"] = [owner.email, new_email]
+        owner.email, owner.email_verified_at = new_email, None
+        await publish(db, auth_events.USER_REGISTERED, "user", owner.id, {"user_id": str(owner.id)})
+    if changes:
+        await record(db, actor, "admin.update_customer", "account", account_id, {"changes": changes})
+    await db.flush()
+    return await account_detail(db, account_id)
+
+
+async def close_account(db: AsyncSession, account_id: uuid.UUID, reason: str, actor: Actor) -> s.AdminAccountDetail:
+    """Stops everything but deletes nothing: sending and sign-in to mailboxes stop, and it can be reopened."""
+    account = await _lock_account(db, account_id)
+    if account.status == "closed":
+        raise AppError("This account is already closed.")
+    was = account.status
+    account.status, account.closed_at = "closed", utcnow()
+    stopped = []
+    for mb in (await db.scalars(select(Mailbox).where(Mailbox.account_id == account_id, Mailbox.deleted_at.is_(None),
+                                                      Mailbox.desired_state == "active"))).all():
+        await mailboxes_service.update(db, account_id, mb.id, _suspend_patch(True), actor)
+        stopped.append(str(mb.id))
+    await record(db, actor, "admin.close", "account", account_id, {"reason": reason, "was": was, "mailboxes": stopped})
+    await db.flush()
+    return await account_detail(db, account_id)
+
+
+async def reopen_account(db: AsyncSession, account_id: uuid.UUID, actor: Actor) -> s.AdminAccountDetail:
+    account = await _lock_account(db, account_id)
+    if account.status != "closed":
+        raise AppError("This account is not closed.")
+    latest = (await db.execute(select(Subscription.status, Subscription.period_end)
+                               .where(Subscription.account_id == account_id)
+                               .order_by(Subscription.period_end.desc()).limit(1))).first()
+    account.status = restored_status(latest[0] if latest else None, latest[1] if latest else None, utcnow())
+    account.closed_at = None
+    closed = await db.scalar(select(AuditLog).where(AuditLog.account_id == account_id, AuditLog.action == "admin.close")
+                             .order_by(AuditLog.id.desc()).limit(1))
+    for mid in (closed.meta.get("mailboxes", []) if closed else []):
+        mb = await db.get(Mailbox, uuid.UUID(mid))
+        if mb and mb.deleted_at is None and mb.desired_state == "suspended":
+            await mailboxes_service.update(db, account_id, mb.id, _suspend_patch(False), actor)
+    await record(db, actor, "admin.reopen", "account", account_id, {"now": account.status})
+    await db.flush()
+    return await account_detail(db, account_id)
+
+
+async def add_note(db: AsyncSession, account_id: uuid.UUID, body: str, actor: Actor) -> s.AdminAccountDetail:
+    await _account_row(db, account_id)
+    db.add(AdminNote(account_id=account_id, author_id=actor.id, body=body.strip()))
+    await db.flush()
+    return await account_detail(db, account_id)
+
+
+async def delete_note(db: AsyncSession, account_id: uuid.UUID, note_id: uuid.UUID) -> s.AdminAccountDetail:
+    note = await db.get(AdminNote, note_id)
+    if note is None or note.account_id != account_id:
+        raise NotFound("Note not found.")
+    await db.delete(note)
+    await db.flush()
+    return await account_detail(db, account_id)
+
+
+async def account_activity(db: AsyncSession, account_id: uuid.UUID, limit: int) -> list[s.AdminActivity]:
+    """Everything that happened in this account: the customer's own actions and ours."""
+    rows = (await db.execute(
+        select(AuditLog, User.email, Account.name)
+        .outerjoin(User, User.id == AuditLog.actor_id).outerjoin(Account, Account.id == AuditLog.account_id)
+        .where(AuditLog.account_id == account_id).order_by(AuditLog.id.desc()).limit(limit))).all()
+    return [s.AdminActivity(id=a.id, created_at=a.created_at, actor_email=email, account_id=a.account_id,
+                            account_name=name, action=a.action, meta=a.meta or {}) for a, email, name in rows]
+
+
+# --- People, mailboxes and domains inside an account ---------------------------------------------------
+
+async def _member(db: AsyncSession, account_id: uuid.UUID, user_id: uuid.UUID) -> User:
+    user = await db.scalar(select(User).join(Membership, Membership.user_id == User.id)
+                           .where(Membership.account_id == account_id, User.id == user_id))
+    if user is None:
+        raise NotFound("This person is not in this account.")
+    return user
+
+
+async def send_login_link(db: AsyncSession, account_id: uuid.UUID, user_id: uuid.UUID, actor: Actor) -> None:
+    """Emails a link to choose a new password (works for 7 days), for people who are locked out."""
+    user = await _member(db, account_id, user_id)
+    if not user.is_active:
+        raise AppError("Turn sign-in back on for this person first.")
+    account = await db.get(Account, account_id)
+    await publish(db, auth_events.USER_INVITED, "user", user.id,
+                  {"user_id": str(user.id), "account_name": account.name if account else "KitoMail"})
+    await record(db, actor, "admin.send_login_link", "user", user.id, {"email": user.email})
+
+
+async def sign_out_everywhere(db: AsyncSession, account_id: uuid.UUID, user_id: uuid.UUID, actor: Actor) -> None:
+    user = await _member(db, account_id, user_id)
+    await db.execute(update(RefreshToken).where(RefreshToken.user_id == user.id, RefreshToken.revoked_at.is_(None))
+                     .values(revoked_at=utcnow()))
+    await record(db, actor, "admin.sign_out", "user", user.id, {"email": user.email})
+
+
+async def set_member_active(db: AsyncSession, account_id: uuid.UUID, user_id: uuid.UUID, active: bool,
+                            actor: Actor) -> s.AdminAccountDetail:
+    user = await _member(db, account_id, user_id)
+    if user.id == actor.id:
+        raise AppError("You cannot turn off your own sign-in.")
+    if user.is_platform_admin and not active:
+        raise AppError("Remove admin rights from this person before turning off their sign-in.")
+    if user.is_active != active:
+        user.is_active = active
+        if not active:
+            await db.execute(update(RefreshToken).where(RefreshToken.user_id == user.id,
+                                                        RefreshToken.revoked_at.is_(None)).values(revoked_at=utcnow()))
+        await record(db, actor, "admin.enable_user" if active else "admin.disable_user", "user", user.id,
+                     {"email": user.email})
+    await db.flush()
+    return await account_detail(db, account_id)
+
+
+async def mailbox_suspend(db: AsyncSession, account_id: uuid.UUID, mailbox_id: uuid.UUID, suspended: bool,
+                          actor: Actor) -> s.AdminAccountDetail:
+    await mailboxes_service.update(db, account_id, mailbox_id, _suspend_patch(suspended), actor)
+    await record(db, actor, "admin.mailbox_suspend" if suspended else "admin.mailbox_unsuspend", "mailbox",
+                 mailbox_id)
+    await db.flush()
+    return await account_detail(db, account_id)
+
+
+async def mailbox_delete(db: AsyncSession, account_id: uuid.UUID, mailbox_id: uuid.UUID,
+                         actor: Actor) -> s.AdminAccountDetail:
+    mb = await mailboxes_service.delete(db, account_id, mailbox_id, actor)
+    await record(db, actor, "admin.mailbox_delete", "mailbox", mailbox_id, {"address": mb.address})
+    await db.flush()
+    return await account_detail(db, account_id)
+
+
+async def mailbox_restore(db: AsyncSession, account_id: uuid.UUID, mailbox_id: uuid.UUID,
+                          actor: Actor) -> s.AdminAccountDetail:
+    mb = await mailboxes_service.restore(db, account_id, mailbox_id, actor)
+    await record(db, actor, "admin.mailbox_restore", "mailbox", mailbox_id, {"address": mb.address})
+    await db.flush()
+    return await account_detail(db, account_id)
+
+
+async def mailbox_password(db: AsyncSession, account_id: uuid.UUID, mailbox_id: uuid.UUID,
+                           actor: Actor) -> s.AdminPasswordOut:
+    """A new generated password, shown once to the admin to pass to the customer."""
+    password = await mailboxes_service.reset_password(db, account_id, mailbox_id, None, actor)
+    await record(db, actor, "admin.mailbox_password", "mailbox", mailbox_id)
+    return s.AdminPasswordOut(password=password)
+
+
+async def domain_retry(db: AsyncSession, account_id: uuid.UUID, domain_id: uuid.UUID,
+                       actor: Actor) -> s.AdminAccountDetail:
+    d = await domains_service.retry(db, account_id, domain_id)
+    await record(db, actor, "admin.domain_retry", "domain", domain_id, {"domain": d.name})
+    await db.flush()
+    return await account_detail(db, account_id)
+
+
+async def domain_check(db: AsyncSession, account_id: uuid.UUID, domain_id: uuid.UUID, actor: Actor) -> None:
+    d = await domains_service.get_domain(db, account_id, domain_id)
+    await dns_service.request_check(db, d.id)
+    await record(db, actor, "admin.domain_check", "domain", domain_id, {"domain": d.name})
 
 
 # --- Plans and prices ----------------------------------------------------------------------------------

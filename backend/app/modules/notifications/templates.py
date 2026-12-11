@@ -144,6 +144,20 @@ def reset_password(full_name: str | None, link: str) -> Email:
     )
 
 
+def invite(full_name: str | None, account_name: str, link: str) -> Email:
+    return Email(
+        subject="Your KitoMail account is ready",
+        preheader="Choose a password to sign in.",
+        heading="Welcome to KitoMail",
+        greeting=first_name(full_name),
+        paragraphs=[f"We have set up a KitoMail account for {account_name}. "
+                    "Choose a password with the button below, then sign in to add your domain and mailboxes."],
+        button_text="Choose my password",
+        button_url=link,
+        note="This link works for 7 days and can be used once. If you were not expecting this, ignore this email.",
+    )
+
+
 def setup_link(address: str, link: str, webmail: str | None = None) -> Email:
     return Email(
         subject=f"Set up {address} on your phone or computer",

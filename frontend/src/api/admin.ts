@@ -12,6 +12,11 @@ export type AdminActivity = Schema<"AdminActivity">;
 export type AddTimeIn = Schema<"AddTimeIn">;
 export type PlanPatch = Schema<"PlanPatch">;
 export type PublicPlans = Schema<"PublicPlans">;
+export type CustomerIn = Schema<"CustomerIn">;
+export type AccountPatch = Schema<"AccountPatch">;
+export type AdminMember = Schema<"AdminMember">;
+export type AdminMailbox = Schema<"AdminMailbox">;
+export type AdminDomain = Schema<"AdminDomain">;
 
 const d = <T,>(p: Promise<{ data: T }>) => p.then((r) => r.data);
 
@@ -25,6 +30,26 @@ export const adminApi = {
     d(api.post<AdminAccountDetail>(`/admin/accounts/${id}/plan`, { plan_code })),
   suspend: (id: string, reason: string) => d(api.post<AdminAccountDetail>(`/admin/accounts/${id}/suspend`, { reason })),
   restore: (id: string) => d(api.post<AdminAccountDetail>(`/admin/accounts/${id}/restore`)),
+  createCustomer: (body: CustomerIn) => d(api.post<AdminAccountDetail>("/admin/accounts", body)),
+  updateCustomer: (id: string, body: AccountPatch) => d(api.patch<AdminAccountDetail>(`/admin/accounts/${id}`, body)),
+  close: (id: string, reason: string) => d(api.post<AdminAccountDetail>(`/admin/accounts/${id}/close`, { reason })),
+  reopen: (id: string) => d(api.post<AdminAccountDetail>(`/admin/accounts/${id}/reopen`)),
+  accountActivity: (id: string) => d(api.get<AdminActivity[]>(`/admin/accounts/${id}/activity`)),
+  addNote: (id: string, body: string) => d(api.post<AdminAccountDetail>(`/admin/accounts/${id}/notes`, { body })),
+  deleteNote: (id: string, noteId: string) => d(api.delete<AdminAccountDetail>(`/admin/accounts/${id}/notes/${noteId}`)),
+  loginLink: (id: string, userId: string) => api.post(`/admin/accounts/${id}/members/${userId}/login-link`),
+  signOut: (id: string, userId: string) => api.post(`/admin/accounts/${id}/members/${userId}/sign-out`),
+  memberActive: (id: string, userId: string, active: boolean) =>
+    d(api.put<AdminAccountDetail>(`/admin/accounts/${id}/members/${userId}/active`, { active })),
+  mailboxSuspended: (id: string, mailboxId: string, suspended: boolean) =>
+    d(api.put<AdminAccountDetail>(`/admin/accounts/${id}/mailboxes/${mailboxId}/suspended`, { suspended })),
+  mailboxDelete: (id: string, mailboxId: string) => d(api.delete<AdminAccountDetail>(`/admin/accounts/${id}/mailboxes/${mailboxId}`)),
+  mailboxRestore: (id: string, mailboxId: string) =>
+    d(api.post<AdminAccountDetail>(`/admin/accounts/${id}/mailboxes/${mailboxId}/restore`)),
+  mailboxPassword: (id: string, mailboxId: string) =>
+    d(api.post<Schema<"AdminPasswordOut">>(`/admin/accounts/${id}/mailboxes/${mailboxId}/password`)),
+  domainRetry: (id: string, domainId: string) => d(api.post<AdminAccountDetail>(`/admin/accounts/${id}/domains/${domainId}/retry`)),
+  domainCheck: (id: string, domainId: string) => api.post(`/admin/accounts/${id}/domains/${domainId}/check`),
   plans: () => d(api.get<PlansOut>("/admin/plans")),
   updatePlan: (code: string, patch: PlanPatch) => d(api.patch<PlansOut>(`/admin/plans/${code}`, patch)),
   showPrices: (show_prices: boolean) => d(api.put<PlansOut>("/admin/settings/show-prices", { show_prices })),
@@ -60,4 +85,61 @@ export const MANUAL_CHANNEL: Record<string, string> = {
 export function methodLabel(p: { provider: string; channel: string | null }): string {
   if (p.provider === "manual") return MANUAL_CHANNEL[p.channel ?? ""] ?? "By hand";
   return p.channel === "mobile_money" ? "Mobile money" : p.channel === "card" ? "Card" : p.channel ?? "Paystack";
+}
+
+export const COUNTRIES: Record<string, string> = {
+  KE: "Kenya", UG: "Uganda", TZ: "Tanzania", RW: "Rwanda", ET: "Ethiopia", NG: "Nigeria", GH: "Ghana",
+  ZA: "South Africa", US: "United States", GB: "United Kingdom",
+};
+
+export function countryName(code: string | null | undefined): string {
+  return code ? COUNTRIES[code] ?? code : "";
+}
+
+/** Plain sentences for admin and customer audit actions. */
+export function describeActivity(action: string, m: Record<string, unknown>): string {
+  const money = (c: unknown) => `KES ${(Number(c) / 100).toLocaleString("en-KE")}`;
+  switch (action) {
+    case "admin.add_time": {
+      const parts = [m.months ? `${m.months} month${m.months === 1 ? "" : "s"}` : "",
+        m.days ? `${m.days} day${m.days === 1 ? "" : "s"}` : ""].filter(Boolean).join(" and ");
+      const paid = m.amount_cents ? `, paid ${money(m.amount_cents)} by ${MANUAL_CHANNEL[String(m.channel)] ?? m.channel}` : "";
+      return `Added ${parts} of ${m.plan}${paid}`;
+    }
+    case "admin.change_plan": return `Changed plan from ${m.from ?? "none"} to ${m.to}`;
+    case "admin.suspend": return `Suspended: ${m.reason}`;
+    case "admin.restore": return `Lifted suspension (now ${m.now})`;
+    case "admin.close": return `Closed the account: ${m.reason}`;
+    case "admin.reopen": return `Reopened the account (now ${m.now})`;
+    case "admin.create_customer": return `Created this customer on ${m.plan}${m.invited ? " and emailed a sign-in link" : ""}`;
+    case "admin.update_customer": return `Edited ${Object.keys((m.changes ?? {}) as object).map((k) => k.replace(/_/g, " ")).join(", ")}`;
+    case "admin.send_login_link": return `Emailed a sign-in link to ${m.email}`;
+    case "admin.sign_out": return `Signed ${m.email} out everywhere`;
+    case "admin.disable_user": return `Turned off sign-in for ${m.email}`;
+    case "admin.enable_user": return `Turned on sign-in for ${m.email}`;
+    case "admin.mailbox_suspend": return "Suspended a mailbox";
+    case "admin.mailbox_unsuspend": return "Turned a mailbox back on";
+    case "admin.mailbox_delete": return `Deleted mailbox ${m.address}`;
+    case "admin.mailbox_restore": return `Restored mailbox ${m.address}`;
+    case "admin.mailbox_password": return "Set a new mailbox password";
+    case "admin.domain_retry": return `Retried setting up ${m.domain}`;
+    case "admin.domain_check": return `Checked DNS for ${m.domain}`;
+    case "admin.update_plan": return `Edited the ${m.plan} plan`;
+    case "admin.show_prices": return m.show_prices ? "Turned on prices on the website" : "Hid prices on the website";
+    case "admin.recheck_payment": return `Asked Paystack about ${m.reference}`;
+    default: {
+      const what = (m.address ?? m.name ?? m.domain ?? "") as string;
+      const map: Record<string, string> = {
+        "user.register": "Signed up", "user.login": "Signed in", "user.email_verified": "Confirmed their email",
+        "user.password_reset": "Reset their password", "domain.create": `Added domain ${what}`,
+        "dns.plan_approve": "Approved a DNS plan", "dns_connection.create": `Connected DNS (${m.provider ?? ""})`,
+        "dns_connection.delete": "Removed a DNS connection", "mailbox.create": `Created mailbox ${what}`,
+        "mailbox.password_reset": "Changed a mailbox password", "mailbox.update": "Changed mailbox settings",
+        "mailbox.delete": `Deleted mailbox ${what}`, "mailbox.restore": "Restored a mailbox",
+        "setup_link.create": "Made a device setup link", "setup_link.revoke": "Revoked a setup link",
+        "billing.checkout": "Started a payment", "abuse.resume": "Resumed sending",
+      };
+      return map[action] ?? action.replace(/[._]/g, " ");
+    }
+  }
 }
