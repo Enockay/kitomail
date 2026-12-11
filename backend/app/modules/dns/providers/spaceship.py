@@ -86,15 +86,23 @@ class SpaceshipProvider(DnsProvider):
 
     def _from_api(self, i: dict) -> DnsRecordData:
         rtype, name, ttl = i["type"].upper(), i.get("name") or "@", i.get("ttl") or 3600
+        # Records Spaceship adds for its own products (Spacemail and others) are group "product".
+        managed = None if (i.get("group") or {}).get("type", "custom") == "custom" else self._product_name(i)
         if rtype == "MX":
-            return DnsRecordData("MX", name, i["exchange"], ttl, priority=i.get("preference"))
+            return DnsRecordData("MX", name, i["exchange"], ttl, priority=i.get("preference"), managed_by=managed)
         if rtype == "SRV":
             host = f"{i['service']}.{i['protocol']}" + ("" if name == "@" else f".{name}")
             return DnsRecordData("SRV", host, i["target"], ttl, priority=i.get("priority"),
-                                 weight=i.get("weight"), port=i.get("port"))
+                                 weight=i.get("weight"), port=i.get("port"), managed_by=managed)
         if rtype == "CAA":
             return DnsRecordData("CAA", name, f'{i.get("flag", 0)} {i.get("tag", "")} "{i.get("value", "")}"', ttl)
-        return DnsRecordData(rtype, name, str(i.get(self._VALUE_FIELD.get(rtype, "value"), "")), ttl)
+        return DnsRecordData(rtype, name, str(i.get(self._VALUE_FIELD.get(rtype, "value"), "")), ttl,
+                             managed_by=managed)
+
+    @staticmethod
+    def _product_name(i: dict) -> str:
+        text = " ".join(str(v) for v in i.values()).lower()
+        return "Spacemail" if "spacemail" in text else "Spaceship"
 
     def _to_api(self, r: DnsRecordData, with_ttl: bool = True) -> dict:
         rtype = r.type.upper()

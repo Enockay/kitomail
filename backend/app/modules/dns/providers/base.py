@@ -13,6 +13,9 @@ class DnsRecordData:
     priority: int | None = None
     weight: int | None = None
     port: int | None = None
+    # Set when the provider adds and manages the record itself (e.g. Spaceship's own Spacemail records):
+    # its API accepts a delete but keeps the record, so the customer has to switch that service off.
+    managed_by: str | None = None
 
 
 class DnsProvider(ABC):

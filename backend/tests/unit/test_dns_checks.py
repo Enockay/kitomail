@@ -14,6 +14,13 @@ def test_mx_wrong_priority():
     assert evaluate("mx", R("MX", "@", "mail.kitomail.com", priority=10), ["20 mail.kitomail.com."])[0] == "mismatch"
 
 
+def test_mx_with_a_preferred_rival_is_mismatch():
+    ours = R("MX", "@", "mail.kitomail.com", priority=10)
+    assert evaluate("mx", ours, ["0 mx1.spacemail.com.", "10 mail.kitomail.com."])[0] == "mismatch"
+    assert evaluate("mx", ours, ["10 mx1.other.com.", "10 mail.kitomail.com."])[0] == "mismatch"
+    assert evaluate("mx", ours, ["10 mail.kitomail.com.", "20 backup.other.com."])[0] == "ok"
+
+
 def test_missing():
     assert evaluate("dkim", R("TXT", "kito1._domainkey", "v=DKIM1; p=x"), []) == ("missing", None)
 

@@ -165,7 +165,24 @@ def apply_plan(self, payload: dict) -> None:
         except (ProviderError, NotImplementedError) as exc:
             _finish(plan_id, "failed", {"error": str(exc)[:500]})
             return
-        _finish(plan_id, "applied", {"deleted": len(before) + len(after), "upserted": len(upserts)})
+        result: dict[str, Any] = {"deleted": len(before) + len(after), "upserted": len(upserts)}
+        stuck = _still_there(provider, name, before + after)
+        if stuck:
+            result["not_removed"] = [f"{r.type} {r.host} {r.value}" for r in stuck]
+        _finish(plan_id, "applied", result)
+
+
+def _still_there(provider, name: str, removed: list[DnsRecordData]) -> list[DnsRecordData]:
+    """Some providers answer a delete with success yet keep records they manage themselves.
+    Read the zone back so that is reported instead of the plan claiming it worked."""
+    if not removed:
+        return []
+    try:
+        current = provider.list_records(name)
+    except (ProviderError, NotImplementedError):
+        return []
+    have = {(c.type, c.host.lower(), c.value.rstrip(".").lower()) for c in current}
+    return [r for r in removed if (r.type, r.host.lower(), r.value.rstrip(".").lower()) in have]
 
 
 def _finish(plan_id: uuid.UUID, status: str, result: dict[str, Any]) -> None:
@@ -179,6 +196,9 @@ def _finish(plan_id: uuid.UUID, status: str, result: dict[str, Any]) -> None:
                       .values(last_applied_at=utcnow()))
             if domain.status == "awaiting_dns":
                 domain.status = "verifying"
+            if result.get("not_removed"):
+                domain.error = ("Your DNS provider kept records it was asked to remove: "
+                                + "; ".join(result["not_removed"]))[:500]
             publish_sync(s, events.PLAN_APPLIED, "dns_change_plan", plan.id,
                          {"domain_id": str(plan.domain_id), "plan_id": str(plan.id)})
         else:

@@ -1,6 +1,6 @@
 import pytest
 
-from app.modules.dns.spf import count_lookups, extract_includes, merge_spf
+from app.modules.dns.spf import count_lookups, extract_includes, merge_spf, merge_spf_records
 
 
 def test_merge_into_nothing():
@@ -28,3 +28,8 @@ def test_count_lookups():
 
 def test_extract_includes():
     assert extract_includes("v=spf1 include:a.com ip4:1.1.1.1 include:b.com ~all") == ["a.com", "b.com"]
+
+
+def test_merge_several_records_keeps_first_policy_and_every_mechanism():
+    merged = merge_spf_records(["v=spf1 include:a.com ~all", "v=spf1 ip4:1.2.3.4 include:a.com -all"], ["b.com"])
+    assert merged == "v=spf1 include:a.com ip4:1.2.3.4 include:b.com ~all"

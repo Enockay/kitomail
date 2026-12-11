@@ -41,6 +41,21 @@ def test_list_records_reads_every_type_in_the_real_response(api, provider):
     assert dkim.type == "TXT" and dkim.value.startswith("v=DKIM1;") and len(dkim.value) > 255
 
 
+def test_records_spaceship_manages_itself_are_marked(api, provider):
+    # As Spaceship returns a domain with Spacemail switched on (seen on a real account).
+    api.get(f"/dns/records/{DOMAIN}").respond(200, json={"total": 3, "items": [
+        {"exchange": "mx1.spacemail.com", "preference": 0, "name": "@", "type": "MX", "ttl": 300,
+         "group": {"type": "product"}},
+        {"value": "v=spf1 include:spf.spacemail.com ~all", "name": "@", "type": "TXT", "ttl": 300,
+         "group": {"type": "product"}},
+        {"exchange": "mail.kitomailer.com", "preference": 10, "name": "@", "type": "MX", "ttl": 3600,
+         "group": {"type": "custom"}},
+    ]})
+    mx1, spf, ours = provider.list_records(DOMAIN)
+    assert mx1.managed_by == "Spacemail" and spf.managed_by == "Spacemail"
+    assert ours.managed_by is None
+
+
 def test_list_records_pages_through_results(api, provider):
     first = {"items": [{"type": "A", "name": f"h{i}", "address": "1.2.3.4", "ttl": 60} for i in range(100)],
              "total": 101}

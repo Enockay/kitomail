@@ -27,9 +27,11 @@ def evaluate(purpose: str, desired: DnsRecordData, answers: list[str]) -> tuple[
     t = desired.type
 
     if t == "MX":
-        want = (desired.priority, _host(desired.value))
+        want = (desired.priority or 0, _host(desired.value))
         got = [(int(a.split()[0]), _host(a.split()[1])) for a in answers if len(a.split()) == 2]
-        return ("ok" if want in got else "mismatch"), shown
+        # Senders try the lowest number first: another server at the same or a lower number gets the mail.
+        rivals = [g for g in got if g[1] != want[1] and g[0] <= want[0]]
+        return ("ok" if want in got and not rivals else "mismatch"), shown
     if t == "CNAME":
         return ("ok" if _host(answers[0]) == _host(desired.value) else "mismatch"), shown
     if t == "SRV":

@@ -8,7 +8,7 @@ from dataclasses import asdict, dataclass, field
 from .dmarc import is_dmarc, merge_dmarc
 from .providers.base import DnsRecordData
 from .records import DesiredRecord
-from .spf import MAX_LOOKUPS, count_lookups, extract_includes, is_spf, merge_spf
+from .spf import MAX_LOOKUPS, count_lookups, extract_includes, is_spf, merge_spf_records
 
 # TXT records that must be unique at their host, identified by their value prefix.
 _SINGLETON_TXT_PREFIXES = ("v=dmarc1", "v=dkim1", "kitomail-verify=", "v=stsv1", "v=tlsrptv1")
@@ -79,21 +79,19 @@ def plan_changes(desired: list[DesiredRecord], current: list[DnsRecordData]) -> 
 
         if dr.purpose == "spf":
             spfs = [c for c in same_type if is_spf(c.value)]
-            if len(spfs) > 1:
-                items.append(PlanItem("conflict", "TXT", d.host, " | ".join(c.value for c in spfs), d.value,
-                                      "Two SPF records exist. A domain may only have one.",
-                                      purpose="spf", record=d))
-                continue
             if spfs:
-                before = _norm_txt(spfs[0].value)
-                merged = merge_spf(before, extract_includes(d.value))
+                values = [_norm_txt(c.value) for c in spfs]
+                before = " | ".join(values)
+                merged = merge_spf_records(values, extract_includes(d.value))
                 if count_lookups(merged) > MAX_LOOKUPS:
                     items.append(PlanItem("conflict", "TXT", d.host, before, merged,
                                           f"Merged SPF would need more than {MAX_LOOKUPS} DNS lookups.",
                                           purpose="spf"))
-                elif merged != before:
-                    items.append(PlanItem("update", "TXT", d.host, before, merged,
-                                          "Add the platform to your existing SPF record.", purpose="spf",
+                elif len(spfs) > 1 or merged != values[0]:
+                    reason = ("Several SPF records exist, and receivers ignore all of them when there is more than "
+                              "one. They are merged into one record." if len(spfs) > 1 else
+                              "Add the platform to your existing SPF record.")
+                    items.append(PlanItem("update", "TXT", d.host, before, merged, reason, purpose="spf",
                                           record=DnsRecordData("TXT", d.host, merged, d.ttl), replaces=spfs))
                 continue
 
@@ -111,15 +109,31 @@ def plan_changes(desired: list[DesiredRecord], current: list[DnsRecordData]) -> 
                                           replaces=dmarcs))
                 continue
 
-        if any(matches(d, c) for c in same_type):
-            continue  # already correct
-
         if d.type == "MX":
+            # Every other MX record takes mail away from this platform, even when ours is already there.
             for c in same_type:
+                if matches(d, c):
+                    continue
+                if c.managed_by:
+                    # The provider's API cannot remove these; while they stay, mail keeps going to them.
+                    items.append(PlanItem("conflict", "MX", c.host, c.value, None,
+                                          f"This record belongs to {c.managed_by}, an email service switched on "
+                                          f"for this domain at your DNS provider, and only they can remove it. "
+                                          f"Switch {c.managed_by} off for this domain, then rebuild the plan.",
+                                          purpose="mx", record=c))
+                    continue
                 items.append(PlanItem("delete", "MX", c.host, c.value, None,
                                       "Old MX record. Incoming mail will move to this platform.",
                                       destructive=True, purpose="mx", record=c))
-        elif d.type == "TXT":
+            if not any(matches(d, c) for c in same_type):
+                items.append(PlanItem("create", d.type, d.host, None, d.value, "Missing record.",
+                                      purpose=dr.purpose, record=d))
+            continue
+
+        if any(matches(d, c) for c in same_type):
+            continue  # already correct
+
+        if d.type == "TXT":
             prefix = _txt_prefix(d.value)
             old = [c for c in same_type if prefix and _txt_prefix(c.value) == prefix]
             if old:

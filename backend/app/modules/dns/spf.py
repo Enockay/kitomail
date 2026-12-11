@@ -25,6 +25,21 @@ def merge_spf(existing: str | None, add_includes: list[str]) -> str:
     return " ".join(["v=spf1", *body, all_mech])
 
 
+def merge_spf_records(records: list[str], add_includes: list[str]) -> str:
+    """Several SPF records at one name are invalid (receivers then ignore all of them): fold every
+    mechanism into the first record's, keeping its "all" policy, and add the platform's includes."""
+    merged = records[0].split()
+    if not merged or merged[0].lower() != "v=spf1":
+        raise ValueError("Not an SPF record")
+    all_mech = next((p for p in merged if _mech(p) == "all"), "~all")
+    body = [p for p in merged[1:] if _mech(p) != "all"]
+    for other in records[1:]:
+        for p in other.split()[1:]:
+            if _mech(p) != "all" and p.lower() not in (b.lower() for b in body):
+                body.append(p)
+    return merge_spf(" ".join(["v=spf1", *body, all_mech]), add_includes)
+
+
 def extract_includes(spf: str) -> list[str]:
     return [p.split(":", 1)[1] for p in spf.split()[1:] if _mech(p) == "include"]
 
