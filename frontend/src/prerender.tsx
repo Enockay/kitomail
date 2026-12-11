@@ -24,11 +24,16 @@ export function docsStructuredData(): object {
       {
         "@type": "TechArticle", "@id": `${SITE}/docs#article`, url: `${SITE}/docs`, inLanguage: "en-KE",
         headline: "KitoMail Email API documentation",
-        description: "Send transactional email from your own domain with the KitoMail Email API: authentication, allowed IPs, sending, attachments, delivery tracking, webhooks, suppressions, limits and errors, with cURL, Node.js, Python and PHP examples.",
-        about: "Transactional email API", proficiencyLevel: "Beginner",
+        description: "Send transactional email from your own domain with the KitoMail Email API, 1,000 emails a day on every plan: authentication, allowed IPs, sending, attachments, templates, scheduled sending, delivery tracking, webhooks, suppressions, limits and errors, with cURL, Node.js, Python and PHP examples.",
+        about: { "@id": `${SITE}/#email-api` }, proficiencyLevel: "Beginner",
         publisher: { "@type": "Organization", "@id": `${SITE}/#org`, name: "KitoMail", url: `${SITE}/` },
         isPartOf: { "@type": "WebSite", "@id": `${SITE}/#site`, url: `${SITE}/`, name: "KitoMail" },
         hasPart: TOC.map((t) => ({ "@type": "WebPageElement", name: t.label, url: `${SITE}/docs#${t.id}` })),
+      },
+      {
+        "@type": "WebAPI", "@id": `${SITE}/#email-api`, name: "KitoMail Email API", url: `${SITE}/docs`,
+        documentation: `${SITE}/docs`, provider: { "@type": "Organization", "@id": `${SITE}/#org`, name: "KitoMail" },
+        description: "Transactional email API with 1,000 emails a day on every plan.",
       },
       {
         "@type": "BreadcrumbList",
@@ -54,8 +59,19 @@ export function structuredData(): object {
       {
         "@type": "SoftwareApplication", name: "KitoMail", applicationCategory: "BusinessApplication",
         operatingSystem: "Web, iOS, Android, Windows, macOS", url: `${SITE}/`, publisher: { "@id": `${SITE}/#org` },
-        description: "Business email hosting on your own domain, with DNS records, mailboxes and phone setup done for you.",
-        offers: { "@type": "Offer", name: "Free trial", price: "0", priceCurrency: "KES", description: "One month free, no card needed" },
+        description: "Business email hosting on your own domain, with DNS records, mailboxes and phone setup done for you, and an Email API that sends 1,000 emails a day from your domain on every plan.",
+        featureList: [
+          "Business email on your own domain", "DNS records (MX, SPF, DKIM, DMARC) added for you", "Webmail and phone setup links",
+          "Transactional Email API: 1,000 emails a day on every plan", "Email templates and scheduled sending",
+          "Delivery tracking and webhooks", "Pay with M-Pesa, Airtel Money or card",
+        ],
+        offers: { "@type": "Offer", name: "Free trial", price: "0", priceCurrency: "KES", description: "One month free, no card needed, including 1,000 Email API emails a day" },
+      },
+      {
+        "@type": "WebAPI", "@id": `${SITE}/#email-api`, name: "KitoMail Email API", url: `${SITE}/docs`,
+        description: "Transactional email API: send order confirmations, receipts, one-time codes and password resets from your own domain. 1,000 emails a day on every plan, with templates, scheduled sending, delivery tracking and webhooks.",
+        documentation: `${SITE}/docs`, provider: { "@id": `${SITE}/#org` }, areaServed: "KE",
+        offers: { "@type": "Offer", price: "0", priceCurrency: "KES", description: "1,000 emails a day, included in every plan and the free trial" },
       },
       {
         "@type": "FAQPage",

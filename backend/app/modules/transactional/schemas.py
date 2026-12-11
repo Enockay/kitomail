@@ -5,13 +5,29 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from . import ips
+from . import ips, templating
 from .models import WEBHOOK_EVENTS
 
 MAX_RECIPIENTS = 50
 MAX_ATTACHMENTS = 10
 MAX_TOTAL_BYTES = 10 * 1024 * 1024
 MAX_TAGS = 10
+MAX_VARIABLES = 100
+MAX_TEMPLATE_BYTES = 512 * 1024
+MAX_SCHEDULE_HOURS = 72
+
+Variables = dict[str, str | int | float | bool | None]
+
+
+def _check_variables(v: Variables) -> Variables:
+    if len(v) > MAX_VARIABLES:
+        raise ValueError(f"At most {MAX_VARIABLES} variables.")
+    for k, val in v.items():
+        if not templating.PLACEHOLDER.fullmatch("{{" + k + "}}"):
+            raise ValueError(f"{k!r} is not a valid variable name: use letters, digits and _.")
+        if isinstance(val, str) and len(val) > 10_000:
+            raise ValueError(f"{k}: at most 10,000 characters.")
+    return v
 
 
 def _as_list(v: object) -> object:
@@ -48,7 +64,8 @@ class SendEmail(BaseModel):
     cc: list[str] = Field(default_factory=list)
     bcc: list[str] = Field(default_factory=list)
     reply_to: str | None = Field(None, max_length=320, description="Where replies go, if not the sender.")
-    subject: str = Field(min_length=1, max_length=998)
+    subject: str | None = Field(None, min_length=1, max_length=998,
+                                description="Required unless you send with a template.")
     html: str | None = Field(None, description="HTML body. Send html, text or both.")
     text: str | None = Field(None, description="Plain text body. Recommended alongside html.")
     headers: dict[str, str] = Field(default_factory=dict,
@@ -57,8 +74,16 @@ class SendEmail(BaseModel):
                                           description="Up to 10 files, 10 MB in total with the body.")
     tags: list[str] = Field(default_factory=list, max_length=MAX_TAGS,
                             description="Labels to find messages in your logs, e.g. [\"password-reset\"].")
+    template: str | None = Field(None, max_length=80, description=(
+        "Name of one of your templates. Its subject and body are used, so leave subject, html and text out."))
+    variables: Variables = Field(default_factory=dict, description=(
+        'Values for the template\'s placeholders, e.g. {"first_name": "Jane", "order_id": 1042}.'))
+    send_at: datetime | None = Field(None, description=(
+        "When to send, up to 72 hours ahead, as ISO 8601 with a time zone, e.g. 2026-12-24T08:00:00+03:00. "
+        "Leave out to send now. A scheduled email can be canceled until it goes."))
 
     _lists = field_validator("to", "cc", "bcc", "tags", mode="before")(_as_list)
+    _vars = field_validator("variables")(_check_variables)
 
 
 class EmailAccepted(BaseModel):
@@ -66,7 +91,8 @@ class EmailAccepted(BaseModel):
         "id": "0193b2a4-7c1e-7d4a-9f3e-2b8c1d0e5f6a", "status": "queued"}})
 
     id: uuid.UUID = Field(description="Use it to look the message up later.")
-    status: str
+    status: str = Field(description="queued, or scheduled when you sent send_at.")
+    scheduled_at: datetime | None = None
     suppressed: list[str] = Field(default_factory=list, description=(
         "Recipients left out because they are on your suppression list (they bounced or complained before)."))
 
@@ -76,10 +102,11 @@ class EmailOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: uuid.UUID
-    status: str = Field(description="queued: accepted, waiting to be handed to the mail server. "
+    status: str = Field(description="scheduled: waiting for its send_at. "
+                                    "queued: accepted, waiting to be handed to the mail server. "
                                     "sent: our mail server has it and is delivering it. failed: could not be sent. "
                                     "What happened to each recipient after that is in delivered, bounced, "
-                                    "complained and the email's events.")
+                                    "complained and the email's events. canceled: a scheduled email you canceled.")
     from_email: str
     from_name: str | None
     to: list[str]
@@ -88,6 +115,8 @@ class EmailOut(BaseModel):
     reply_to: str | None
     subject: str
     tags: list[str]
+    template: str | None = Field(None, description="The template it was sent with.")
+    scheduled_at: datetime | None = Field(None, description="When it is (or was) due to go, if scheduled.")
     recipients: int
     size_bytes: int
     error: str | None
@@ -117,6 +146,73 @@ class EmailDetail(EmailOut):
 class EmailList(BaseModel):
     items: list[EmailOut]
     total: int
+
+
+def _template_name(v: str | None) -> str | None:
+    if v is None:
+        return None
+    v = v.strip().lower()
+    if not templating.NAME.match(v):
+        raise ValueError("Use 1 to 80 lowercase letters, digits, - and _, starting with a letter or digit.")
+    return v
+
+
+class TemplateIn(BaseModel):
+    model_config = ConfigDict(json_schema_extra={"example": {
+        "name": "order-confirmation", "description": "Sent when an order is paid",
+        "subject": "Your order #{{ order_id }} is confirmed",
+        "html": "<p>Hi {{ first_name | there }},</p><p>Thank you for order #{{ order_id }}.</p>",
+        "text": "Hi {{ first_name | there }}, thank you for order #{{ order_id }}."}})
+
+    name: str = Field(description="What you send by: lowercase letters, digits, - and _, e.g. order-confirmation.")
+    description: str | None = Field(None, max_length=300)
+    subject: str = Field(min_length=1, max_length=998)
+    html: str | None = Field(None, max_length=MAX_TEMPLATE_BYTES)
+    text: str | None = Field(None, max_length=MAX_TEMPLATE_BYTES)
+
+    _name = field_validator("name")(_template_name)
+
+
+class TemplatePatch(BaseModel):
+    name: str | None = None
+    description: str | None = Field(None, max_length=300)
+    subject: str | None = Field(None, min_length=1, max_length=998)
+    html: str | None = Field(None, max_length=MAX_TEMPLATE_BYTES)
+    text: str | None = Field(None, max_length=MAX_TEMPLATE_BYTES)
+
+    _name = field_validator("name")(_template_name)
+
+
+class TemplateOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    name: str
+    description: str | None
+    subject: str
+    html: str | None
+    text: str | None
+    variables: list[str] = Field(default_factory=list, description="Placeholders it uses.")
+    required: list[str] = Field(default_factory=list, description="Placeholders with no fallback: send these.")
+    created_at: datetime
+    updated_at: datetime
+
+
+class TemplatePreviewIn(BaseModel):
+    subject: str = Field("", max_length=998)
+    html: str | None = Field(None, max_length=MAX_TEMPLATE_BYTES)
+    text: str | None = Field(None, max_length=MAX_TEMPLATE_BYTES)
+    variables: Variables = Field(default_factory=dict)
+
+    _vars = field_validator("variables")(_check_variables)
+
+
+class TemplatePreview(BaseModel):
+    subject: str
+    html: str | None
+    text: str | None
+    variables: list[str]
+    missing: list[str] = Field(description="Required placeholders with no value: sending would be refused.")
 
 
 class SendingDomain(BaseModel):

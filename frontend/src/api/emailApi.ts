@@ -11,6 +11,8 @@ export type ApiEvent = Schema<"EventOut">;
 export type Suppression = Schema<"SuppressionOut">;
 export type Webhook = Schema<"WebhookOut">;
 export type WebhookCreated = Schema<"WebhookCreated">;
+export type Template = Schema<"TemplateOut">;
+export type TemplatePreview = Schema<"TemplatePreview">;
 
 export const WEBHOOK_EVENTS: [string, string][] = [
   ["email.delivered", "Delivered: the recipient's server accepted it"],
@@ -31,6 +33,7 @@ export const emailApi = {
   emails: (params: { status?: string; q?: string; limit?: number; offset?: number }) =>
     api.get<ApiEmailList>("/api-emails", { params }).then((r) => r.data),
   email: (id: string) => api.get<ApiEmailDetail>(`/api-emails/${id}`).then((r) => r.data),
+  cancelEmail: (id: string) => api.post<ApiEmail>(`/api-emails/${id}/cancel`).then((r) => r.data),
   usage: () => api.get<ApiUsage>("/api-usage").then((r) => r.data),
   suppressions: (params: { q?: string; reason?: string; limit?: number; offset?: number }) =>
     api.get<Schema<"SuppressionList">>("/api-suppressions", { params }).then((r) => r.data),
@@ -41,4 +44,9 @@ export const emailApi = {
   updateWebhook: (id: string, b: Schema<"WebhookPatch">) => api.patch<Webhook>(`/api-webhooks/${id}`, b).then((r) => r.data),
   deleteWebhook: (id: string) => api.delete(`/api-webhooks/${id}`),
   testWebhook: (id: string) => api.post<Schema<"WebhookTest">>(`/api-webhooks/${id}/test`).then((r) => r.data),
+  templates: () => api.get<Template[]>("/api-templates").then((r) => r.data),
+  createTemplate: (b: Schema<"TemplateIn">) => api.post<Template>("/api-templates", b).then((r) => r.data),
+  updateTemplate: (id: string, b: Schema<"TemplatePatch">) => api.patch<Template>(`/api-templates/${id}`, b).then((r) => r.data),
+  deleteTemplate: (id: string) => api.delete(`/api-templates/${id}`),
+  previewTemplate: (b: Schema<"TemplatePreviewIn">) => api.post<TemplatePreview>("/api-templates/preview", b).then((r) => r.data),
 };

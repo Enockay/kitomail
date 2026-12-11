@@ -23,11 +23,14 @@ from app.core.time import utcnow
 from app.db.session import SyncSessionLocal
 from app.modules.accounts.models import Account
 from app.modules.auth.models import User
+from app.modules.billing.periods import GOOD_STANDING
 from app.modules.domains.models import Domain
 from app.modules.engine.dkim_keys import DkimKeyStore
 from app.modules.notifications import templates
 from app.modules.notifications.email import send_template
+from app.modules.outbox.service import publish_sync
 from app.modules.transactional import webhooks
+from app.modules.transactional.events import EMAIL_QUEUED
 from app.modules.transactional.models import ApiEvent, ApiKey, ApiMessage, ApiWebhook
 from app.modules.transactional.reports import Report, bounce_address
 from app.modules.transactional.tracking import check_pause, notify, record
@@ -214,6 +217,30 @@ def _finish(message_id: uuid.UUID, status: str, error: str | None = None, queue_
         notify(s, m, f"email.{status}")
 
 
+@celery.task(name="app.workers.tasks.transactional.dispatch_scheduled")
+def dispatch_scheduled() -> int:
+    """Hands scheduled emails whose time has come to deliver(). Rows are locked and skipped if locked, so a
+    cancel in flight and a second beat cannot both act on one email."""
+    with SyncSessionLocal.begin() as s:
+        due = s.scalars(select(ApiMessage).where(ApiMessage.status == "scheduled",
+                                                 ApiMessage.scheduled_at <= utcnow())
+                        .order_by(ApiMessage.scheduled_at).limit(500).with_for_update(skip_locked=True)).all()
+        accounts: dict[uuid.UUID, Account | None] = {}
+        for m in due:
+            if m.account_id not in accounts:
+                accounts[m.account_id] = s.get(Account, m.account_id)
+            account = accounts[m.account_id]
+            if account is None or account.api_paused_at is not None or account.status not in GOOD_STANDING:
+                why = ("Email API sending was paused for this account" if account and account.api_paused_at
+                       else "This account could not send")
+                m.status, m.error, m.content = "failed", f"Not sent: {why} when it was due.", None
+                notify(s, m, "email.failed")
+                continue
+            m.status = "queued"
+            publish_sync(s, EMAIL_QUEUED, "api_message", m.id, {"message_id": str(m.id)})
+        return len(due)
+
+
 EAT = timezone(timedelta(hours=3), "EAT")
 
 
@@ -245,7 +272,7 @@ DISABLE_AFTER = 100        # failures in a row before an endpoint is switched of
 
 def webhook_payload(m: ApiMessage, event: dict, e: ApiEvent | None) -> dict:
     data = {"email_id": str(m.id), "from": m.from_email, "to": m.to, "cc": m.cc, "subject": m.subject,
-            "tags": m.tags, "recipient": event.get("recipient")}
+            "tags": m.tags, "template": m.template, "recipient": event.get("recipient")}
     if e is not None:
         data.update(status_code=e.status_code, detail=e.detail)
     if event["type"] == "email.failed":

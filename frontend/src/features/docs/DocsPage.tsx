@@ -17,6 +17,8 @@ export const TOC = [
   { id: "sending-domains", label: "Sending domains" },
   { id: "send", label: "Send an email" },
   { id: "attachments", label: "Attachments" },
+  { id: "templates", label: "Templates" },
+  { id: "scheduling", label: "Scheduled sending" },
   { id: "tracking", label: "Delivery tracking" },
   { id: "webhooks", label: "Webhooks" },
   { id: "suppressions", label: "Suppression list" },
@@ -31,13 +33,16 @@ const FIELDS: [string, string, string][] = [
   ["from", "string, required", 'Sender on one of your verified domains: "orders@acme.co.ke" or "Acme Orders <orders@acme.co.ke>".'],
   ["to", "string or list, required", "One address or a list. Up to 50 recipients across to, cc and bcc."],
   ["cc, bcc", "string or list", "Copies, counted in the same 50."],
-  ["subject", "string, required", "Up to 998 characters."],
+  ["subject", "string", "Up to 998 characters. Required unless you send with a template."],
   ["html", "string", "HTML body. Send html, text or both."],
   ["text", "string", "Plain-text body. Recommended alongside html: some people read mail as text, and spam filters like it."],
   ["reply_to", "string", "Where replies go, if not the sender."],
   ["headers", "object", 'Extra headers, such as {"X-Order-Id": "1042"}. Headers that have a field of their own (From, To, Subject, ...) cannot be set here.'],
   ["attachments", "list", "Up to 10 files: {filename, content (base64), content_type}. 10 MB in total with the body."],
   ["tags", "list of strings", 'Up to 10 labels, such as ["password-reset"], to find emails in your logs and webhooks.'],
+  ["template", "string", "Name of one of your templates. Its subject and bodies are used, so leave subject, html and text out."],
+  ["variables", "object", 'Values for the template\'s placeholders, such as {"first_name": "Jane", "order_id": 1042}. Up to 100.'],
+  ["send_at", "string", "When to send, up to 72 hours ahead: ISO 8601 with a time zone, such as 2026-12-18T08:00:00+03:00."],
 ];
 
 const EVENTS: [string, string][] = [
@@ -66,6 +71,8 @@ const ERRORS: [string, string, string][] = [
   ["404", "not_found", "No such email or suppressed address in your account."],
   ["422", "validation_error", "A field is missing or has the wrong type. details lists each field."],
   ["422", "all_recipients_suppressed", "Every recipient is on your suppression list, so nothing was sent."],
+  ["422", "template_variables_missing", "The template needs variables you did not send. details.missing lists them."],
+  ["409", "conflict", "A template name that is taken, or canceling an email that is no longer scheduled."],
   ["429", "daily_limit_reached", "Today's recipients are used up. details.resets_at says when it resets (midnight UTC)."],
   ["429", "rate_limited", "More than 10 requests in a second with one key. Wait a moment and retry."],
   ["5xx", "", "Our side. Retry after a short wait with the same Idempotency-Key."],
@@ -75,6 +82,12 @@ const ENDPOINTS: [string, string, string][] = [
   ["POST", "/emails", "Send an email"],
   ["GET", "/emails/{id}", "Get an email, with what happened to each recipient"],
   ["GET", "/emails", "List emails, newest first: ?status=, ?q=, ?limit= (up to 100), ?offset="],
+  ["POST", "/emails/{id}/cancel", "Cancel a scheduled email"],
+  ["GET", "/templates", "List your templates"],
+  ["GET", "/templates/{name}", "Get a template, with the variables it uses"],
+  ["POST", "/templates", "Create a template"],
+  ["PATCH", "/templates/{name}", "Change a template: send only the fields to change"],
+  ["DELETE", "/templates/{name}", "Delete a template"],
   ["GET", "/suppressions", "List suppressed addresses: ?reason=, ?q=, ?limit=, ?offset="],
   ["POST", "/suppressions", "Suppress an address"],
   ["DELETE", "/suppressions/{email}", "Remove a suppressed address"],
@@ -185,7 +198,7 @@ function Intro() {
           request. Signed with DKIM, tracked to the inbox, and 1,000 emails a day on every plan, the free trial included.
         </p>
         <div className="mt-7 flex flex-wrap gap-2">
-          {["REST + JSON", "cURL, Node.js, Python, PHP", "Delivery webhooks", "Base URL: api.kitomailer.com/v1"].map((t) => (
+          {["REST + JSON", "cURL, Node.js, Python, PHP", "Templates", "Scheduled sending", "Delivery webhooks", "Base URL: api.kitomailer.com/v1"].map((t) => (
             <span key={t} className="rounded-full border border-white/15 bg-white/[.06] px-3 py-1 text-[13px] font-semibold text-navy-text">{t}</span>
           ))}
         </div>
@@ -295,6 +308,43 @@ function Content() {
         <CodeTabs samples={S.ATTACH} title="Attach a PDF" />
       </Section>
 
+      <Section id="templates" title="Templates">
+        <p>
+          Keep the wording of your emails out of your code. Write a template once, under <strong>Email API →
+          Templates</strong> in the dashboard (with a live preview) or with <C>POST /v1/templates</C>, and put
+          {" "}<C>{"{{ placeholders }}"}</C> where the details change:
+        </p>
+        <Code title="Template: order-confirmation">{S.TEMPLATE_BODY}</Code>
+        <p>Then send it by name, with a value for each placeholder:</p>
+        <CodeTabs samples={S.SEND_TEMPLATE} title="Send with a template" />
+        <Table mono={[0]} head={["Placeholder", "When the value is missing or empty"]} rows={[
+          ["{{ order_id }}", "Required: the email is refused with 422 template_variables_missing, listing what is missing."],
+          ["{{ first_name | there }}", 'Optional: shows the fallback, here "there".'],
+        ]} />
+        <p>
+          Values are HTML-escaped in the HTML body, so a customer called <C>{"<b>Jane</b>"}</C> cannot add markup to your
+          email; the subject and text body use them as they are. Names are letters, digits and <C>_</C>. There are no
+          loops or conditions: work those out in your app and send the result as a value. Changing a template
+          changes the emails you send from then on, never ones already sent. Each email's log shows the template it
+          used.
+        </p>
+      </Section>
+
+      <Section id="scheduling" title="Scheduled sending">
+        <p>
+          Add <C>send_at</C> to send later: up to 72 hours ahead, as an ISO 8601 time with its time zone. The answer
+          comes at once with status <C>scheduled</C>, and we send it at that time, to the minute. A time in the past, or
+          less than a minute away, sends straight away.
+        </p>
+        <CodeTabs samples={S.SCHEDULE} title="Schedule and cancel" />
+        <p>
+          Until it goes you can cancel it with <C>POST /v1/emails/{"{id}"}/cancel</C> (or from its log in the
+          dashboard); after that you get <C>409 conflict</C>. A scheduled email counts towards the daily limit of the
+          day it is due to go, and a canceled one does not count at all. If your account cannot send when the time
+          comes, it fails and you get an <C>email.failed</C> webhook.
+        </p>
+      </Section>
+
       <Section id="tracking" title="Delivery tracking">
         <p>
           Every email goes out with a return address that brings the receiving server's answer back to us, so we know
@@ -303,8 +353,9 @@ function Content() {
         <CodeTabs samples={S.GET_EMAIL} title="Get an email" />
         <Code title="Response">{S.EMAIL_DETAIL}</Code>
         <p>
-          <C>status</C> is about our side: <C>queued</C> (accepted, waiting for our mail server), <C>sent</C> (our mail
-          server has it and is delivering it) or <C>failed</C> (it could not be sent; <C>error</C> says why).
+          <C>status</C> is about our side: <C>scheduled</C> (waiting for its <C>send_at</C>), <C>queued</C> (accepted,
+          waiting for our mail server), <C>sent</C> (our mail server has it and is delivering it), <C>failed</C> (it could
+          not be sent; <C>error</C> says why) or <C>canceled</C>.
           What happened next, recipient by recipient, is in <C>events</C>:
         </p>
         <Table head={["Event", "Meaning"]} rows={EVENTS} />
@@ -376,6 +427,8 @@ function Content() {
           ["Recipients", "50 per email across to, cc and bcc."],
           ["Size", "10 MB per email with attachments; up to 10 attachments."],
           ["Tags", "Up to 10 per email."],
+          ["Scheduling", "Up to 72 hours ahead."],
+          ["Templates", "Up to 100 per account; up to 100 variables per email."],
           ["Webhooks", "Up to 5 endpoints per account."],
         ]} />
         <p><C>GET /v1/usage</C> returns today's count, your limit, when it resets, and whether sending is paused.</p>

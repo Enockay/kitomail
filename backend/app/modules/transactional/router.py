@@ -24,6 +24,11 @@ from .schemas import (
     SuppressionIn,
     SuppressionList,
     SuppressionOut,
+    TemplateIn,
+    TemplateOut,
+    TemplatePatch,
+    TemplatePreview,
+    TemplatePreviewIn,
     Usage,
     WebhookCreated,
     WebhookIn,
@@ -74,6 +79,11 @@ async def list_emails(ctx: CurrentAccount, db: DB, status: str | None = None,
 @router.get("/api-emails/{message_id}", response_model=EmailDetail)
 async def get_email(message_id: uuid.UUID, ctx: CurrentAccount, db: DB) -> EmailDetail:
     return await email_detail(db, ctx.account_id, message_id)
+
+
+@router.post("/api-emails/{message_id}/cancel", response_model=EmailOut)
+async def cancel_email(message_id: uuid.UUID, request: Request, ctx: Admin, db: DB) -> EmailOut:
+    return EmailOut.model_validate(await service.cancel(db, ctx.account_id, message_id, ctx.actor(request)))
 
 
 async def email_detail(db: DB, account_id: uuid.UUID, message_id: uuid.UUID) -> EmailDetail:
@@ -146,3 +156,32 @@ async def delete_webhook(hook_id: uuid.UUID, request: Request, ctx: Admin, db: D
 async def test_webhook(hook_id: uuid.UUID, ctx: Admin, db: DB) -> WebhookTest:
     code, error = await service.test_webhook(db, ctx.account_id, hook_id)
     return WebhookTest(ok=error is None, status=code, error=error)
+
+
+# ---- Templates -----------------------------------------------------------------------------------------
+
+@router.get("/api-templates", response_model=list[TemplateOut])
+async def list_templates(ctx: CurrentAccount, db: DB) -> list[TemplateOut]:
+    return [service.template_out(t) for t in await service.list_templates(db, ctx.account_id)]
+
+
+@router.post("/api-templates", response_model=TemplateOut, status_code=status.HTTP_201_CREATED)
+async def create_template(body: TemplateIn, request: Request, ctx: Admin, db: DB) -> TemplateOut:
+    return service.template_out(await service.create_template(db, ctx.account_id, body, ctx.actor(request)))
+
+
+@router.patch("/api-templates/{template_id}", response_model=TemplateOut)
+async def update_template(template_id: uuid.UUID, body: TemplatePatch, request: Request, ctx: Admin,
+                          db: DB) -> TemplateOut:
+    return service.template_out(await service.update_template(db, ctx.account_id, str(template_id), body,
+                                                              ctx.actor(request)))
+
+
+@router.delete("/api-templates/{template_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_template(template_id: uuid.UUID, request: Request, ctx: Admin, db: DB) -> None:
+    await service.delete_template(db, ctx.account_id, str(template_id), ctx.actor(request))
+
+
+@router.post("/api-templates/preview", response_model=TemplatePreview)
+async def preview_template(body: TemplatePreviewIn, _: CurrentAccount) -> TemplatePreview:
+    return service.preview(body)

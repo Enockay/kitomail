@@ -1403,6 +1403,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/api-emails/{message_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel Email */
+        post: operations["cancel_email_api_v1_api_emails__message_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/api-usage": {
         parameters: {
             query?: never;
@@ -1502,6 +1519,59 @@ export interface paths {
         put?: never;
         /** Test Webhook */
         post: operations["test_webhook_api_v1_api_webhooks__hook_id__test_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/api-templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Templates */
+        get: operations["list_templates_api_v1_api_templates_get"];
+        put?: never;
+        /** Create Template */
+        post: operations["create_template_api_v1_api_templates_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/api-templates/{template_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Template */
+        delete: operations["delete_template_api_v1_api_templates__template_id__delete"];
+        options?: never;
+        head?: never;
+        /** Update Template */
+        patch: operations["update_template_api_v1_api_templates__template_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/api-templates/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Preview Template */
+        post: operations["preview_template_api_v1_api_templates_preview_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2326,7 +2396,7 @@ export interface components {
             id: string;
             /**
              * Status
-             * @description queued: accepted, waiting to be handed to the mail server. sent: our mail server has it and is delivering it. failed: could not be sent. What happened to each recipient after that is in delivered, bounced, complained and the email's events.
+             * @description scheduled: waiting for its send_at. queued: accepted, waiting to be handed to the mail server. sent: our mail server has it and is delivering it. failed: could not be sent. What happened to each recipient after that is in delivered, bounced, complained and the email's events. canceled: a scheduled email you canceled.
              */
             status: string;
             /** From Email */
@@ -2345,6 +2415,16 @@ export interface components {
             subject: string;
             /** Tags */
             tags: string[];
+            /**
+             * Template
+             * @description The template it was sent with.
+             */
+            template?: string | null;
+            /**
+             * Scheduled At
+             * @description When it is (or was) due to go, if scheduled.
+             */
+            scheduled_at?: string | null;
             /** Recipients */
             recipients: number;
             /** Size Bytes */
@@ -2408,7 +2488,7 @@ export interface components {
             id: string;
             /**
              * Status
-             * @description queued: accepted, waiting to be handed to the mail server. sent: our mail server has it and is delivering it. failed: could not be sent. What happened to each recipient after that is in delivered, bounced, complained and the email's events.
+             * @description scheduled: waiting for its send_at. queued: accepted, waiting to be handed to the mail server. sent: our mail server has it and is delivering it. failed: could not be sent. What happened to each recipient after that is in delivered, bounced, complained and the email's events. canceled: a scheduled email you canceled.
              */
             status: string;
             /** From Email */
@@ -2427,6 +2507,16 @@ export interface components {
             subject: string;
             /** Tags */
             tags: string[];
+            /**
+             * Template
+             * @description The template it was sent with.
+             */
+            template?: string | null;
+            /**
+             * Scheduled At
+             * @description When it is (or was) due to go, if scheduled.
+             */
+            scheduled_at?: string | null;
             /** Recipients */
             recipients: number;
             /** Size Bytes */
@@ -3119,6 +3209,114 @@ export interface components {
         SuspendedIn: {
             /** Suspended */
             suspended: boolean;
+        };
+        /**
+         * TemplateIn
+         * @example {
+         *       "description": "Sent when an order is paid",
+         *       "html": "<p>Hi {{ first_name | there }},</p><p>Thank you for order #{{ order_id }}.</p>",
+         *       "name": "order-confirmation",
+         *       "subject": "Your order #{{ order_id }} is confirmed",
+         *       "text": "Hi {{ first_name | there }}, thank you for order #{{ order_id }}."
+         *     }
+         */
+        TemplateIn: {
+            /**
+             * Name
+             * @description What you send by: lowercase letters, digits, - and _, e.g. order-confirmation.
+             */
+            name: string;
+            /** Description */
+            description?: string | null;
+            /** Subject */
+            subject: string;
+            /** Html */
+            html?: string | null;
+            /** Text */
+            text?: string | null;
+        };
+        /** TemplateOut */
+        TemplateOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Description */
+            description: string | null;
+            /** Subject */
+            subject: string;
+            /** Html */
+            html: string | null;
+            /** Text */
+            text: string | null;
+            /**
+             * Variables
+             * @description Placeholders it uses.
+             */
+            variables?: string[];
+            /**
+             * Required
+             * @description Placeholders with no fallback: send these.
+             */
+            required?: string[];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** TemplatePatch */
+        TemplatePatch: {
+            /** Name */
+            name?: string | null;
+            /** Description */
+            description?: string | null;
+            /** Subject */
+            subject?: string | null;
+            /** Html */
+            html?: string | null;
+            /** Text */
+            text?: string | null;
+        };
+        /** TemplatePreview */
+        TemplatePreview: {
+            /** Subject */
+            subject: string;
+            /** Html */
+            html: string | null;
+            /** Text */
+            text: string | null;
+            /** Variables */
+            variables: string[];
+            /**
+             * Missing
+             * @description Required placeholders with no value: sending would be refused.
+             */
+            missing: string[];
+        };
+        /** TemplatePreviewIn */
+        TemplatePreviewIn: {
+            /**
+             * Subject
+             * @default
+             */
+            subject: string;
+            /** Html */
+            html?: string | null;
+            /** Text */
+            text?: string | null;
+            /** Variables */
+            variables?: {
+                [key: string]: string | number | boolean | null;
+            };
         };
         /** TokenIn */
         TokenIn: {
@@ -6340,6 +6538,40 @@ export interface operations {
             };
         };
     };
+    cancel_email_api_v1_api_emails__message_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-account-id"?: string | null;
+                authorization?: string | null;
+            };
+            path: {
+                message_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_usage_api_v1_api_usage_get: {
         parameters: {
             query?: never;
@@ -6636,6 +6868,180 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WebhookTest"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_templates_api_v1_api_templates_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-account-id"?: string | null;
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_template_api_v1_api_templates_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-account-id"?: string | null;
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TemplateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_template_api_v1_api_templates__template_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-account-id"?: string | null;
+                authorization?: string | null;
+            };
+            path: {
+                template_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_template_api_v1_api_templates__template_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-account-id"?: string | null;
+                authorization?: string | null;
+            };
+            path: {
+                template_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TemplatePatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_template_api_v1_api_templates_preview_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-account-id"?: string | null;
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TemplatePreviewIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplatePreview"];
                 };
             };
             /** @description Validation Error */

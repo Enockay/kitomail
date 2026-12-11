@@ -13,7 +13,7 @@ import httpx
 from sqlalchemy import Text, cast, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.errors import AppError, Forbidden, NotFound, RateLimited, Unauthorized
+from app.core.errors import AppError, Conflict, Forbidden, NotFound, RateLimited, Unauthorized
 from app.core.rate_limit import get_redis
 from app.core.security import hash_token, new_token, verify_password
 from app.core.time import utcnow
@@ -26,9 +26,19 @@ from app.modules.billing.periods import GOOD_STANDING
 from app.modules.domains.models import Domain
 from app.modules.outbox.service import publish
 
-from . import events, ips, webhooks
-from .models import ApiEvent, ApiKey, ApiMessage, ApiSuppression, ApiWebhook
-from .schemas import MAX_RECIPIENTS, MAX_TOTAL_BYTES, SendEmail
+from . import events, ips, templating, webhooks
+from .models import ApiEvent, ApiKey, ApiMessage, ApiSuppression, ApiTemplate, ApiWebhook
+from .schemas import (
+    MAX_RECIPIENTS,
+    MAX_SCHEDULE_HOURS,
+    MAX_TOTAL_BYTES,
+    SendEmail,
+    TemplateIn,
+    TemplateOut,
+    TemplatePatch,
+    TemplatePreview,
+    TemplatePreviewIn,
+)
 
 KEY_PREFIX = "km_live_"
 SENDABLE = ("active", "degraded")
@@ -188,11 +198,19 @@ def day_start(now: datetime) -> datetime:
     return now.astimezone(UTC).replace(hour=0, minute=0, second=0, microsecond=0)
 
 
-async def usage(db: AsyncSession, account: Account, plan: Plan) -> dict:
-    now = utcnow()
-    start = day_start(now)
+async def used_on(db: AsyncSession, account_id: uuid.UUID, start: datetime) -> int:
+    """Recipients counted against the UTC day starting at start. A scheduled email counts on the day it is due
+    to go, not the day it was asked for; failed and canceled ones do not count."""
+    when = func.coalesce(ApiMessage.scheduled_at, ApiMessage.created_at)
     used = await db.scalar(select(func.coalesce(func.sum(ApiMessage.recipients), 0)).where(
-        ApiMessage.account_id == account.id, ApiMessage.created_at >= start, ApiMessage.status != "failed")) or 0
+        ApiMessage.account_id == account_id, when >= start, when < start + timedelta(days=1),
+        ApiMessage.status.not_in(("failed", "canceled"))))
+    return int(used or 0)
+
+
+async def usage(db: AsyncSession, account: Account, plan: Plan) -> dict:
+    start = day_start(utcnow())
+    used = await used_on(db, account.id, start)
     return {"sent_today": int(used), "daily_limit": plan.api_emails_per_day, "resets_at": start + timedelta(days=1),
             "paused": account.api_paused_at is not None, "paused_reason": account.api_paused_reason}
 
@@ -227,6 +245,18 @@ async def send(db: AsyncSession, caller: Caller, body: SendEmail, idempotency_ke
         raise SendingPaused("Email API sending is paused for this account: "
                             f"{caller.account.api_paused_reason or 'too many bounces or complaints'} "
                             "Contact KitoMail support to turn it back on.")
+    subject, html, text, template_name = body.subject, body.html, body.text, None
+    if body.template:
+        if subject or html or text:
+            raise AppError("Leave subject, html and text out when you send with a template: they come from it.",
+                           {"field": "template"})
+        tpl = await get_template(db, account_id, body.template)
+        subject, html, text = templating.render(tpl.subject, tpl.html, tpl.text, body.variables)
+        template_name = tpl.name
+    elif not subject:
+        raise AppError("subject: add a subject, or send with a template.", {"field": "subject"})
+    scheduled_at = _schedule(body.send_at)
+
     from_name, from_email = _address(body.from_, "from")
     domain_name = from_email.rsplit("@", 1)[1].lower()
     domain = await db.scalar(select(Domain).where(Domain.account_id == account_id, Domain.name == domain_name,
@@ -262,14 +292,14 @@ async def send(db: AsyncSession, caller: Caller, body: SendEmail, idempotency_ke
         raise AppError(f"At most {MAX_RECIPIENTS} recipients per email across to, cc and bcc.",
                        {"recipients": recipients})
     reply_to = _address(body.reply_to, "reply_to")[1] if body.reply_to else None
-    if not body.html and not body.text:
+    if not html and not text:
         raise AppError("Send a body: html, text or both.", {"field": "html"})
     bad = [h for h in body.headers if h.lower() in RESERVED_HEADERS or not h.isascii() or ":" in h]
     if bad:
         raise AppError(f"These headers cannot be set: {', '.join(bad)}. Use the matching field instead.",
                        {"headers": bad})
 
-    size = len((body.html or "").encode()) + len((body.text or "").encode())
+    size = len((html or "").encode()) + len((text or "").encode())
     size += sum(_decoded_size(a.content, a.filename) for a in body.attachments)
     if size > MAX_TOTAL_BYTES:
         raise AppError("The email is larger than 10 MB with its attachments.", {"size_bytes": size})
@@ -277,26 +307,147 @@ async def send(db: AsyncSession, caller: Caller, body: SendEmail, idempotency_ke
     # Count against today's limit under a per-account lock, so parallel requests cannot overshoot it.
     r = get_redis()
     async with r.lock(f"lock:apiquota:{account_id}", timeout=10, blocking_timeout=5):
-        u = await usage(db, caller.account, caller.plan)
-        if u["sent_today"] + recipients > u["daily_limit"]:
+        day = day_start(scheduled_at or utcnow())
+        used, limit = await used_on(db, account_id, day), caller.plan.api_emails_per_day
+        if used + recipients > limit:
+            which = "today" if scheduled_at is None or day == day_start(utcnow()) else f"on {day:%Y-%m-%d}"
             raise QuotaExceeded(
-                f"Daily limit reached: {u['sent_today']} of {u['daily_limit']} recipients used today. "
-                "It resets at midnight UTC.", {"sent_today": u["sent_today"], "daily_limit": u["daily_limit"],
-                                               "resets_at": u["resets_at"].isoformat()})
+                f"Daily limit reached: {used} of {limit} recipients used {which}. "
+                "It resets at midnight UTC.", {"sent_today": used, "daily_limit": limit,
+                                               "resets_at": (day + timedelta(days=1)).isoformat()})
         msg = ApiMessage(account_id=account_id, api_key_id=caller.key.id, domain_id=domain.id,
                          from_email=from_email, from_name=from_name, to=to, cc=cc, bcc=bcc, reply_to=reply_to,
-                         subject=body.subject, tags=[t[:64] for t in body.tags], recipients=recipients,
-                         size_bytes=size, status="queued", attempts=0, idempotency_key=idempotency_key,
-                         suppressed=sorted(blocked),
-                         content={"html": body.html, "text": body.text, "headers": body.headers,
+                         subject=subject, tags=[t[:64] for t in body.tags], recipients=recipients,
+                         size_bytes=size, status="scheduled" if scheduled_at else "queued", attempts=0,
+                         idempotency_key=idempotency_key, suppressed=sorted(blocked), scheduled_at=scheduled_at,
+                         template=template_name,
+                         content={"html": html, "text": text, "headers": body.headers,
                                   "attachments": [a.model_dump() for a in body.attachments]})
         db.add(msg)
         await db.flush()
     for address in sorted(blocked):
         db.add(ApiEvent(account_id=account_id, message_id=msg.id, recipient=address, type="suppressed",
                         detail="On your suppression list, so it was left out."))
-    await publish(db, events.EMAIL_QUEUED, "api_message", msg.id, {"message_id": str(msg.id)})
+    if scheduled_at is None:
+        await publish(db, events.EMAIL_QUEUED, "api_message", msg.id, {"message_id": str(msg.id)})
     return msg
+
+
+def _schedule(send_at: datetime | None) -> datetime | None:
+    """send_at as a UTC time, or None to send now (also for times already past or under a minute away)."""
+    if send_at is None:
+        return None
+    at = (send_at if send_at.tzinfo else send_at.replace(tzinfo=UTC)).astimezone(UTC)
+    now = utcnow()
+    if at > now + timedelta(hours=MAX_SCHEDULE_HOURS):
+        raise AppError(f"send_at: at most {MAX_SCHEDULE_HOURS} hours ahead.", {"field": "send_at"})
+    return at if at > now + timedelta(minutes=1) else None
+
+
+async def cancel(db: AsyncSession, account_id: uuid.UUID, message_id: uuid.UUID, actor: Actor) -> ApiMessage:
+    m = await db.scalar(select(ApiMessage).where(ApiMessage.id == message_id, ApiMessage.account_id == account_id)
+                        .with_for_update())
+    if m is None:
+        raise NotFound("Email not found.")
+    if m.status != "scheduled":
+        raise Conflict(f"Only scheduled emails can be canceled, and this one is {m.status}.", {"status": m.status})
+    m.status, m.content = "canceled", None
+    await record(db, actor, "api_email.cancel", "api_message", m.id, {"subject": m.subject})
+    return m
+
+
+# ---- Templates -----------------------------------------------------------------------------------------
+
+MAX_TEMPLATES = 100
+
+
+def template_out(t: ApiTemplate) -> TemplateOut:
+    return TemplateOut.model_validate(t).model_copy(update={
+        "variables": templating.used(t.subject, t.html, t.text),
+        "required": templating.required(t.subject, t.html, t.text)})
+
+
+async def list_templates(db: AsyncSession, account_id: uuid.UUID) -> list[ApiTemplate]:
+    return list(await db.scalars(select(ApiTemplate).where(ApiTemplate.account_id == account_id)
+                                 .order_by(ApiTemplate.name)))
+
+
+async def get_template(db: AsyncSession, account_id: uuid.UUID, ref: str) -> ApiTemplate:
+    """By name, or by id."""
+    cond = ApiTemplate.name == ref.strip().lower()
+    try:
+        cond = cond | (ApiTemplate.id == uuid.UUID(ref))
+    except ValueError:
+        pass
+    t = await db.scalar(select(ApiTemplate).where(ApiTemplate.account_id == account_id, cond))
+    if t is None:
+        raise NotFound(f"No template called {ref!r}. See your templates under Email API in the dashboard.",
+                       {"template": ref})
+    return t
+
+
+async def _name_free(db: AsyncSession, account_id: uuid.UUID, name: str, but: uuid.UUID | None = None) -> None:
+    cond = [ApiTemplate.account_id == account_id, ApiTemplate.name == name]
+    if but is not None:
+        cond.append(ApiTemplate.id != but)
+    if await db.scalar(select(ApiTemplate.id).where(*cond)) is not None:
+        raise Conflict(f"You already have a template called {name}.", {"field": "name"})
+
+
+def _check_body(html: str | None, text: str | None) -> None:
+    if not (html or "").strip() and not (text or "").strip():
+        raise AppError("Add a body: html, text or both.", {"field": "html"})
+
+
+async def create_template(db: AsyncSession, account_id: uuid.UUID, body: TemplateIn, actor: Actor) -> ApiTemplate:
+    _check_body(body.html, body.text)
+    count = await db.scalar(select(func.count()).select_from(ApiTemplate)
+                            .where(ApiTemplate.account_id == account_id)) or 0
+    if count >= MAX_TEMPLATES:
+        raise AppError(f"At most {MAX_TEMPLATES} templates per account.")
+    await _name_free(db, account_id, body.name)
+    t = ApiTemplate(account_id=account_id, name=body.name, description=body.description, subject=body.subject,
+                    html=body.html, text=body.text)
+    db.add(t)
+    await db.flush()
+    await record(db, actor, "api_template.create", "api_template", t.id, {"name": t.name})
+    return t
+
+
+async def update_template(db: AsyncSession, account_id: uuid.UUID, ref: str, body: TemplatePatch,
+                          actor: Actor) -> ApiTemplate:
+    t = await get_template(db, account_id, ref)
+    changes = body.model_dump(exclude_unset=True)
+    if changes.get("name") is None:
+        changes.pop("name", None)
+    if changes.get("subject") is None:
+        changes.pop("subject", None)
+    if "name" in changes:
+        await _name_free(db, account_id, changes["name"], but=t.id)
+    _check_body(changes.get("html", t.html), changes.get("text", t.text))
+    for k, v in changes.items():
+        setattr(t, k, v)
+    t.updated_at = utcnow()
+    await db.flush()
+    await record(db, actor, "api_template.update", "api_template", t.id, {"name": t.name, "fields": sorted(changes)})
+    return t
+
+
+async def delete_template(db: AsyncSession, account_id: uuid.UUID, ref: str, actor: Actor) -> None:
+    t = await get_template(db, account_id, ref)
+    await db.delete(t)
+    await record(db, actor, "api_template.delete", "api_template", t.id, {"name": t.name})
+
+
+def preview(body: TemplatePreviewIn) -> TemplatePreview:
+    """Fills in what it can; missing required variables stay visible as {{ name }}."""
+    v = body.variables
+    return TemplatePreview(
+        subject=templating.fill(body.subject, v, escape=False, strict=False) or "",
+        html=templating.fill(body.html, v, escape=True, strict=False),
+        text=templating.fill(body.text, v, escape=False, strict=False),
+        variables=templating.used(body.subject, body.html, body.text),
+        missing=templating.missing(v, body.subject, body.html, body.text))
 
 
 # ---- Logs ----------------------------------------------------------------------------------------------

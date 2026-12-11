@@ -24,6 +24,9 @@ from .schemas import (
     SuppressionIn,
     SuppressionList,
     SuppressionOut,
+    TemplateIn,
+    TemplateOut,
+    TemplatePatch,
     Usage,
 )
 
@@ -63,6 +66,23 @@ are already in place for it, so your mail is signed and trusted by Gmail, Outloo
   midnight UTC. See `GET /v1/usage`.
 * **Rate:** up to 10 requests per second per key.
 * **Size:** up to 50 recipients and 10 MB per email, attachments included.
+
+### Templates
+Save a subject and body once, under **Email API → Templates** in the dashboard or with `POST /v1/templates`, and
+send it by name with values for its placeholders:
+
+```json
+{"from": "orders@yourdomain.com", "to": "jane@example.com",
+ "template": "order-confirmation", "variables": {"first_name": "Jane", "order_id": 1042}}
+```
+
+In the template, `{{ first_name }}` is required (the email is refused with `422 template_variables_missing` if it is
+not sent) and `{{ first_name | there }}` falls back to "there". Values are HTML-escaped in the html body.
+
+### Scheduled sending
+Add `send_at` (ISO 8601 with a time zone, up to 72 hours ahead) and the email waits, with status `scheduled`, until
+then. Cancel it with `POST /v1/emails/{id}/cancel` until it goes. It counts towards the daily limit of the day it is
+due to go.
 
 ### Delivery tracking
 `POST /v1/emails` answers at once with `202` and the email's id; we deliver in the background. Follow what happened
@@ -120,6 +140,7 @@ allowed; accounts that send them are paused.
 
 TAGS = [
     {"name": "Emails", "description": "Send email and look up what you sent."},
+    {"name": "Templates", "description": "Saved subjects and bodies with {{ placeholders }}, sent by name."},
     {"name": "Suppressions", "description": "Addresses we will not send to: they bounced, complained, or you "
                                             "added them."},
     {"name": "Account", "description": "Your sending domains and today's usage."},
@@ -146,7 +167,7 @@ async def send_email(body: SendEmail, c: Caller, db: DB,
     """Queues the email and returns its id at once. It is usually handed to the mail server within seconds;
     follow it with `GET /v1/emails/{id}`."""
     msg = await service.send(db, c, body, idempotency_key)
-    return EmailAccepted(id=msg.id, status=msg.status, suppressed=msg.suppressed)
+    return EmailAccepted(id=msg.id, status=msg.status, scheduled_at=msg.scheduled_at, suppressed=msg.suppressed)
 
 
 @router.get("/emails/{email_id}", response_model=EmailDetail, tags=["Emails"], summary="Get an email",
@@ -156,9 +177,18 @@ async def get_email(email_id: uuid.UUID, c: Caller, db: DB) -> EmailDetail:
     return await email_detail(db, c.account.id, email_id)
 
 
+@router.post("/emails/{email_id}/cancel", response_model=EmailOut, tags=["Emails"],
+             summary="Cancel a scheduled email",
+             responses={404: {"description": "No such email in your account"},
+                        409: {"description": "The email is not scheduled (it has gone, or was canceled)"}})
+async def cancel_email(email_id: uuid.UUID, c: Caller, db: DB) -> EmailOut:
+    """Only while its status is scheduled. It does not count towards your daily limit once canceled."""
+    return EmailOut.model_validate(await service.cancel(db, c.account.id, email_id, c.actor()))
+
+
 @router.get("/emails", response_model=EmailList, tags=["Emails"], summary="List emails")
 async def list_emails(c: Caller, db: DB, status: Annotated[str | None, Query(
-                          description="queued, sent or failed")] = None,
+                          description="scheduled, queued, sent, failed or canceled")] = None,
                       q: Annotated[str | None, Query(max_length=120,
                                                      description="Search subject, sender or recipient")] = None,
                       limit: Annotated[int, Query(ge=1, le=100)] = 50,
@@ -202,6 +232,36 @@ async def add_suppression(body: SuppressionIn, c: Caller, db: DB) -> Suppression
 async def remove_suppression(email: str, c: Caller, db: DB) -> None:
     """Only once you know the address works again: mailing dead addresses gets your domain blocked."""
     await service.remove_suppression(db, c.account.id, email, c.actor())
+
+
+@router.get("/templates", response_model=list[TemplateOut], tags=["Templates"], summary="List templates")
+async def list_templates(c: Caller, db: DB) -> list[TemplateOut]:
+    return [service.template_out(t) for t in await service.list_templates(db, c.account.id)]
+
+
+@router.get("/templates/{name}", response_model=TemplateOut, tags=["Templates"], summary="Get a template",
+            responses={404: {"description": "No template by that name or id"}})
+async def get_template(name: str, c: Caller, db: DB) -> TemplateOut:
+    return service.template_out(await service.get_template(db, c.account.id, name))
+
+
+@router.post("/templates", response_model=TemplateOut, status_code=status.HTTP_201_CREATED, tags=["Templates"],
+             summary="Create a template", responses={409: {"description": "That name is taken"}})
+async def create_template(body: TemplateIn, c: Caller, db: DB) -> TemplateOut:
+    return service.template_out(await service.create_template(db, c.account.id, body, c.actor()))
+
+
+@router.patch("/templates/{name}", response_model=TemplateOut, tags=["Templates"], summary="Update a template",
+              responses={404: {"description": "No template by that name or id"}})
+async def update_template(name: str, body: TemplatePatch, c: Caller, db: DB) -> TemplateOut:
+    """Send only the fields to change. Emails already sent keep what they were sent with."""
+    return service.template_out(await service.update_template(db, c.account.id, name, body, c.actor()))
+
+
+@router.delete("/templates/{name}", status_code=status.HTTP_204_NO_CONTENT, tags=["Templates"],
+               summary="Delete a template", responses={404: {"description": "No template by that name or id"}})
+async def delete_template(name: str, c: Caller, db: DB) -> None:
+    await service.delete_template(db, c.account.id, name, c.actor())
 
 
 @router.get("/ip", response_model=CallerIp, tags=["Account"], summary="Your IP address")

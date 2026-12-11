@@ -100,6 +100,7 @@ export const ACCEPTED = `HTTP/1.1 202 Accepted
 {
   "id": "0193b2a4-7c1e-7d4a-9f3e-2b8c1d0e5f6a",
   "status": "queued",
+  "scheduled_at": null,
   "suppressed": []
 }`;
 
@@ -205,6 +206,8 @@ export const EMAIL_DETAIL = `{
   "reply_to": null,
   "subject": "Your order #1042 is confirmed",
   "tags": ["order-confirmation"],
+  "template": null,
+  "scheduled_at": null,
   "recipients": 2,
   "size_bytes": 2318,
   "error": null,
@@ -294,6 +297,7 @@ KitoMail-Signature: t=1765533602,v1=5f2b0c...e91a
     "cc": [],
     "subject": "Your order #1042 is confirmed",
     "tags": ["order-confirmation"],
+    "template": null,
     "recipient": "john@example.org",
     "status_code": "5.1.1",
     "detail": "550 5.1.1 The email account that you tried to reach does not exist"
@@ -374,3 +378,141 @@ export const ERROR_BODY = `HTTP/1.1 403 Forbidden
   "message": "Requests from 198.51.100.24 may not use this key. Add the address to the key's allowed IPs under Email API in the KitoMail dashboard.",
   "details": {"ip": "198.51.100.24"}
 }`;
+
+export const TEMPLATE_BODY = `Subject:  Your order #{{ order_id }} is confirmed
+
+<p>Hi {{ first_name | there }},</p>
+<p>Thank you for your order <strong>#{{ order_id }}</strong>.
+   It will be delivered to {{ town }} on {{ delivery_date }}.</p>`;
+
+export const SEND_TEMPLATE = {
+  curl: `curl ${BASE}/emails \\
+  -H "Authorization: Bearer $KITOMAIL_API_KEY" \\
+  -H "Content-Type: application/json" \\
+  -d '{
+    "from": "Acme Orders <orders@acme.co.ke>",
+    "to": "jane@example.com",
+    "template": "order-confirmation",
+    "variables": {
+      "first_name": "Jane",
+      "order_id": 1042,
+      "town": "Nakuru",
+      "delivery_date": "Friday 18 December"
+    }
+  }'`,
+  node: `const res = await fetch("${BASE}/emails", {
+  method: "POST",
+  headers: {
+    Authorization: \`Bearer \${process.env.KITOMAIL_API_KEY}\`,
+    "Content-Type": "application/json",
+  },
+  body: JSON.stringify({
+    from: "Acme Orders <orders@acme.co.ke>",
+    to: "jane@example.com",
+    template: "order-confirmation",
+    variables: { first_name: "Jane", order_id: 1042, town: "Nakuru", delivery_date: "Friday 18 December" },
+  }),
+});`,
+  python: `r = requests.post(
+    "${BASE}/emails",
+    headers={"Authorization": f"Bearer {os.environ['KITOMAIL_API_KEY']}"},
+    json={
+        "from": "Acme Orders <orders@acme.co.ke>",
+        "to": "jane@example.com",
+        "template": "order-confirmation",
+        "variables": {"first_name": "Jane", "order_id": 1042, "town": "Nakuru",
+                      "delivery_date": "Friday 18 December"},
+    },
+    timeout=15,
+)`,
+  php: `<?php
+$email = [
+    "from" => "Acme Orders <orders@acme.co.ke>",
+    "to" => "jane@example.com",
+    "template" => "order-confirmation",
+    "variables" => [
+        "first_name" => "Jane",
+        "order_id" => 1042,
+        "town" => "Nakuru",
+        "delivery_date" => "Friday 18 December",
+    ],
+];
+// POST json_encode($email) to ${BASE}/emails as in the first example`,
+};
+
+export const SCHEDULE = {
+  curl: `# Send at 8:00 tomorrow morning, Nairobi time
+curl ${BASE}/emails \\
+  -H "Authorization: Bearer $KITOMAIL_API_KEY" \\
+  -H "Content-Type: application/json" \\
+  -d '{
+    "from": "Acme <hello@acme.co.ke>",
+    "to": "jane@example.com",
+    "subject": "Your appointment is today at 10:00",
+    "text": "See you soon at our Westlands branch.",
+    "send_at": "2026-12-18T08:00:00+03:00"
+  }'
+# {"id": "...", "status": "scheduled", "scheduled_at": "2026-12-18T05:00:00Z", "suppressed": []}
+
+# Changed your mind? Cancel it until it goes:
+curl -X POST ${BASE}/emails/0193b2a4-7c1e-7d4a-9f3e-2b8c1d0e5f6a/cancel \\
+  -H "Authorization: Bearer $KITOMAIL_API_KEY"`,
+  node: `// Two hours before the appointment
+const sendAt = new Date(appointment.getTime() - 2 * 60 * 60 * 1000).toISOString();
+
+const res = await fetch("${BASE}/emails", {
+  method: "POST",
+  headers: {
+    Authorization: \`Bearer \${process.env.KITOMAIL_API_KEY}\`,
+    "Content-Type": "application/json",
+  },
+  body: JSON.stringify({
+    from: "Acme <hello@acme.co.ke>",
+    to: "jane@example.com",
+    template: "appointment-reminder",
+    variables: { time: "10:00" },
+    send_at: sendAt,
+  }),
+});
+const { id } = await res.json();
+
+// Later, if the appointment is called off:
+await fetch(\`${BASE}/emails/\${id}/cancel\`, {
+  method: "POST",
+  headers: { Authorization: \`Bearer \${process.env.KITOMAIL_API_KEY}\` },
+});`,
+  python: `from datetime import timedelta
+
+send_at = appointment - timedelta(hours=2)   # a timezone-aware datetime
+
+r = requests.post(
+    "${BASE}/emails",
+    headers={"Authorization": f"Bearer {os.environ['KITOMAIL_API_KEY']}"},
+    json={
+        "from": "Acme <hello@acme.co.ke>",
+        "to": "jane@example.com",
+        "template": "appointment-reminder",
+        "variables": {"time": "10:00"},
+        "send_at": send_at.isoformat(),
+    },
+    timeout=15,
+)
+email_id = r.json()["id"]
+
+# Later, if the appointment is called off:
+requests.post(f"${BASE}/emails/{email_id}/cancel",
+              headers={"Authorization": f"Bearer {os.environ['KITOMAIL_API_KEY']}"}, timeout=15)`,
+  php: `<?php
+$sendAt = (new DateTimeImmutable("tomorrow 08:00", new DateTimeZone("Africa/Nairobi")))
+    ->format(DATE_ATOM);   // 2026-12-18T08:00:00+03:00
+
+$email = [
+    "from" => "Acme <hello@acme.co.ke>",
+    "to" => "jane@example.com",
+    "subject" => "Your appointment is today at 10:00",
+    "text" => "See you soon at our Westlands branch.",
+    "send_at" => $sendAt,
+];
+// POST json_encode($email) to ${BASE}/emails as in the first example.
+// To call it off: POST ${BASE}/emails/{id}/cancel`,
+};

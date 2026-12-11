@@ -17,12 +17,15 @@ import { useDebounce } from "@/hooks/useDebounce";
 import { formatDate, timeAgo } from "@/lib/format";
 import { useCurrentRole } from "@/routes/guards";
 import { SuppressionsTab } from "./SuppressionsTab";
+import { TemplatesTab } from "./TemplatesTab";
 import { WebhooksTab } from "./WebhooksTab";
 
 const SENDABLE = ["active", "degraded"];
 const PAGE = 25;
 /** One status for an email: where it is, then what happened to its recipients. */
 function outcome(m: ApiEmail): [Tone, string] {
+  if (m.status === "scheduled") return ["info", m.scheduled_at ? `Scheduled · ${shortTime(m.scheduled_at)}` : "Scheduled"];
+  if (m.status === "canceled") return ["neutral", "Canceled"];
   if (m.status === "queued") return ["warn", "Queued"];
   if (m.status === "failed") return ["danger", "Failed"];
   const n = m.recipients;
@@ -35,12 +38,16 @@ function outcome(m: ApiEmail): [Tone, string] {
   return ["info", "Sending"];
 }
 
+function shortTime(iso: string): string {
+  return new Date(iso).toLocaleString(undefined, { weekday: "short", hour: "2-digit", minute: "2-digit" });
+}
+
 function EmailStatus({ email }: { email: ApiEmail }) {
   const [tone, label] = outcome(email);
   return <StatusChip tone={tone} label={label} />;
 }
 
-const TABS = [["overview", "Overview"], ["emails", "Sent emails"], ["suppressions", "Suppressions"], ["webhooks", "Webhooks"]] as const;
+const TABS = [["overview", "Overview"], ["emails", "Sent emails"], ["templates", "Templates"], ["suppressions", "Suppressions"], ["webhooks", "Webhooks"]] as const;
 type Tab = (typeof TABS)[number][0];
 
 export function EmailApiPage() {
@@ -83,6 +90,7 @@ export function EmailApiPage() {
         {canManage && <KeysCard domains={sendable} />}
       </>}
       {tab === "emails" && <EmailsCard />}
+      {tab === "templates" && <TemplatesTab canManage={canManage} />}
       {tab === "suppressions" && <SuppressionsTab canManage={canManage} />}
       {tab === "webhooks" && <WebhooksTab />}
     </>
@@ -331,9 +339,11 @@ function EmailsCard() {
         <div className="min-w-0 flex-1 sm:flex-[0_1_180px]">
           <Select label="Filter by status" hideLabel value={status} onChange={(e) => { setStatus(e.target.value); setPage(0); }}>
             <option value="">Any status</option>
+            <option value="scheduled">Scheduled</option>
             <option value="queued">Queued</option>
             <option value="sent">Sent (see delivery)</option>
             <option value="failed">Failed</option>
+            <option value="canceled">Canceled</option>
           </Select>
         </div>
       </div>
@@ -404,6 +414,16 @@ const EVENT_LABEL: Record<string, [Tone, string]> = {
 };
 
 function EmailDialog({ email, onClose }: { email: ApiEmail | null; onClose: () => void }) {
+  const qc = useQueryClient();
+  const role = useCurrentRole();
+  const cancel = useMutation({
+    mutationFn: () => emailApi.cancelEmail(email!.id),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["api-email", email?.id] });
+      void qc.invalidateQueries({ queryKey: ["api-emails"] });
+      void qc.invalidateQueries({ queryKey: ["api-usage"] });
+    },
+  });
   const detail = useQuery({
     queryKey: ["api-email", email?.id], queryFn: () => emailApi.email(email!.id), enabled: !!email,
     refetchInterval: (q) => (q.state.data && ["Queued", "Sending"].includes(outcome(q.state.data)[1]) ? 5000 : false),
@@ -418,6 +438,8 @@ function EmailDialog({ email, onClose }: { email: ApiEmail | null; onClose: () =
     ["From", m.from_name ? `${m.from_name} <${m.from_email}>` : m.from_email],
     ...(m.reply_to ? [["Reply-To", m.reply_to] as [string, string]] : []),
     ["Accepted", new Date(m.created_at).toLocaleString()],
+    ...(m.scheduled_at ? [[m.status === "scheduled" ? "Will send" : "Scheduled for", new Date(m.scheduled_at).toLocaleString()] as [string, string]] : []),
+    ...(m.template ? [["Template", m.template] as [string, string]] : []),
     ...(m.sent_at ? [["Handed to mail server", new Date(m.sent_at).toLocaleString()] as [string, string]] : []),
     ...(m.tags.length ? [["Tags", m.tags.join(", ")] as [string, string]] : []),
     ["Message id", m.id],
@@ -432,7 +454,8 @@ function EmailDialog({ email, onClose }: { email: ApiEmail | null; onClose: () =
           const e = latest.get(r.toLowerCase());
           const [tone, label] = e ? EVENT_LABEL[e.type] ?? ["neutral", e.type]
             : m.status === "sent" ? ["info", "Waiting for the receiving server"] as [Tone, string]
-            : ["neutral", m.status === "failed" ? "Not sent" : "Queued"] as [Tone, string];
+            : ["neutral", m.status === "failed" || m.status === "canceled" ? "Not sent"
+              : m.status === "scheduled" ? "Scheduled" : "Queued"] as [Tone, string];
           return (
             <li key={r} className="border-t border-border px-3 py-2 first:border-t-0">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -454,7 +477,13 @@ function EmailDialog({ email, onClose }: { email: ApiEmail | null; onClose: () =
           </div>
         ))}
       </dl>
-      <div className="mt-4 flex justify-end"><Button variant="secondary" onClick={onClose}>Close</Button></div>
+      {cancel.error && <InlineAlert title="Could not cancel">{errorMessage(cancel.error)}</InlineAlert>}
+      <div className="mt-4 flex flex-wrap justify-end gap-2">
+        {m.status === "scheduled" && (role === "owner" || role === "admin") && (
+          <Button variant="danger-outline" loading={cancel.isPending} onClick={() => cancel.mutate()}>Cancel this email</Button>
+        )}
+        <Button variant="secondary" onClick={onClose}>Close</Button>
+      </div>
     </Dialog>
   );
 }
