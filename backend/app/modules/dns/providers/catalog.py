@@ -89,6 +89,7 @@ DNS_HOSTS: tuple[tuple[str, str], ...] = (
     ("registrar-servers.com", "Namecheap"),
     ("namecheaphosting.com", "Namecheap hosting (cPanel)"),
     ("web-hosting.com", "Namecheap hosting (cPanel)"),
+    ("stableserver.net", "hosting.com"),        # hosting.com's own DNS (my.hosting.com), not cPanel: no API
     ("hosting.com", "hosting.com (cPanel)"),
     ("a2hosting.com", "hosting.com (cPanel)"),
     ("truehost.cloud", "Truehost (cPanel)"),

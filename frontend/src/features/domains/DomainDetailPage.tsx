@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "react-router-dom";
 import { errorMessage } from "@/api/client";
-import { connectionsApi, domainsApi } from "@/api/domains";
+import { connectionsApi, domainsApi, providersApi } from "@/api/domains";
 import { mailboxesApi } from "@/api/mailboxes";
 import { InlineAlert } from "@/components/feedback/InlineAlert";
 import { ProgressSteps } from "@/components/feedback/ProgressSteps";
@@ -34,6 +34,9 @@ export function DomainDetailPage() {
     enabled: auto, refetchInterval: poll(busy) });
   const conns = useQuery({ queryKey: ["dns-connections"], queryFn: connectionsApi.list, enabled: auto });
   const boxes = useQuery({ queryKey: ["mailboxes", "domain", id], queryFn: () => mailboxesApi.list({ domain_id: id }) });
+  // For records added by hand: name the company running the DNS, to show its quirks next to the records.
+  const dnsHost = useQuery({ queryKey: ["dns-detect", domain.data?.name], queryFn: () => providersApi.detect(domain.data!.name),
+    enabled: !!domain.data && !auto, staleTime: 10 * 60_000, retry: false });
 
   const refresh = () => qc.invalidateQueries({ queryKey: ["domain", id] });
   const check = useMutation({ mutationFn: () => domainsApi.checkNow(id), onSuccess: refresh });
@@ -115,7 +118,7 @@ export function DomainDetailPage() {
                 <Button variant="soft" loading={check.isPending} onClick={() => check.mutate()}>Check now</Button>
               </div>
             </div>
-            <DnsHealthTable records={recs} manual={!auto} />
+            <DnsHealthTable records={recs} manual={!auto} domain={d.name} dnsHost={dnsHost.data?.dns_host} />
           </section>
         </div>
       )}

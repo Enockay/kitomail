@@ -16,9 +16,11 @@ export function expectedValue(r: DnsRecord) {
   return r.value;
 }
 
-/** Automatic mode shows what DNS returned. Manual mode adds what to type, with copy buttons. */
-export function DnsHealthTable({ records, manual }: { records: DnsRecord[]; manual: boolean }) {
+/** Automatic mode shows what DNS returned. Manual mode shows each field the way DNS providers' forms ask for it. */
+export function DnsHealthTable({ records, manual, domain, dnsHost }:
+  { records: DnsRecord[]; manual: boolean; domain?: string; dnsHost?: string | null }) {
   const sorted = [...records].sort((a, b) => ORDER.indexOf(a.purpose) - ORDER.indexOf(b.purpose));
+  if (manual) return <ManualRecords records={sorted} domain={domain} dnsHost={dnsHost ?? null} />;
   return (
     <>
     <MobileList>
@@ -84,5 +86,88 @@ export function DnsHealthTable({ records, manual }: { records: DnsRecord[]; manu
       </table>
     </div>
     </>
+  );
+}
+
+/* ---------- Adding records by hand ---------- */
+
+const VALUE_LABEL: Record<string, string> = { MX: "Mail server", CNAME: "Points to", A: "IP address", AAAA: "IP address", TXT: "Value", SRV: "Target" };
+
+/** Provider quirks people trip over, keyed by the detected DNS company. */
+function providerTips(dnsHost: string | null): string[] {
+  const h = (dnsHost ?? "").toLowerCase();
+  if (h.startsWith("hosting.com") && !h.includes("cpanel")) {
+    return ["At hosting.com, leave Host **empty** where it says @ (their form says \"Leave blank for root\")."];
+  }
+  if (h.startsWith("cloudflare")) return ["At Cloudflare, set **Proxy status** to **DNS only** (grey cloud) for every record here."];
+  if (h.startsWith("godaddy")) return ["At GoDaddy, type **@** in Name for the domain itself."];
+  if (h.startsWith("namecheap")) return ["At Namecheap, open **Advanced DNS**. For MX, first set **Mail settings** to **Custom MX**."];
+  return [];
+}
+
+function Rich({ text }: { text: string }) {
+  return <>{text.split("**").map((part, i) => (i % 2 ? <b key={i} className="text-text">{part}</b> : part))}</>;
+}
+
+function Box({ label, value, copy = true, hint, size = "mid" }:
+  { label: string; value: string; copy?: boolean; hint?: string; size?: "small" | "mid" | "wide" }) {
+  const width = size === "small" ? "flex-[0_0_auto] min-w-[92px]" : size === "wide" ? "flex-[2_1_260px]" : "flex-[1_1_180px]";
+  return (
+    <div className={`min-w-0 rounded-lg bg-bg px-3 py-2 ${width}`}>
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <div className="text-[12px] font-semibold text-muted">{label}</div>
+          <div className="break-all font-mono text-[13.5px]">{value}</div>
+        </div>
+        {copy && <CopyButton value={value} label={label} />}
+      </div>
+      {hint && <div className="mt-1 text-[12px] text-muted">{hint}</div>}
+    </div>
+  );
+}
+
+function ManualRecords({ records, domain, dnsHost }: { records: DnsRecord[]; domain?: string; dnsHost: string | null }) {
+  const tips = [
+    ...providerTips(dnsHost),
+    "**Host @** means the domain itself. If your provider says to leave the host blank for the root domain, leave it blank.",
+    `Type the Host exactly as shown. Most providers add ${domain ? `**.${domain}**` : "your domain"} on the end for you, so do not type it yourself.`,
+    "Put the **Priority** in its own box. The mail server box gets only the name, for example mail.kitomailer.com.",
+    "TTL: choose 1 hour, or leave the default.",
+  ];
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="rounded-xl border border-primary/25 bg-primary-soft px-4 py-3 text-[13.5px] text-text">
+        <div className="mb-1 font-bold text-primary-ink">Tips before you start{dnsHost ? ` (your DNS is at ${dnsHost})` : ""}</div>
+        <ul className="m-0 list-disc space-y-0.5 pl-5">{tips.map((t) => <li key={t}><Rich text={t} /></li>)}</ul>
+      </div>
+      {records.map((r) => {
+        const bad = r.observed_status !== "ok" && r.observed_status !== "unknown";
+        const root = r.host === "@" || r.host === "";
+        const [service, proto] = r.type === "SRV" ? r.host.split(".") : [];
+        return (
+          <div key={r.id} className={`rounded-xl border px-4 py-3 ${bad && r.observed_status !== "missing" ? "border-danger-border" : "border-border"}`}>
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <div className="text-[14.5px] font-bold">{RECORD_LABELS[r.purpose] ?? r.purpose}</div>
+              <StatusChip status={r.observed_status} dot={false} />
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Box label="Type" value={r.type} copy={false} size="small" />
+              <Box label="Host / Name" value={root ? "@" : r.host} hint={root ? "The domain itself. Blank if your provider asks." : undefined} />
+              {(r.type === "MX" || r.type === "SRV") && <Box label="Priority" value={String(r.priority ?? 0)} size="small" />}
+              {r.type === "SRV" && <Box label="Weight" value={String(r.weight ?? 0)} size="small" />}
+              {r.type === "SRV" && <Box label="Port" value={String(r.port ?? 0)} size="small" />}
+              <Box label={VALUE_LABEL[r.type] ?? "Value"} value={r.value} size="wide" />
+            </div>
+            {r.type === "SRV" && (
+              <p className="mt-2 text-[12.5px] text-muted">
+                If your provider asks for them separately: Service <b className="font-mono text-text">{service}</b>,
+                Protocol <b className="font-mono text-text">{proto}</b>, Name <b className="font-mono text-text">@</b> (or blank).
+              </p>
+            )}
+            {bad && r.observed_value && <div className="mt-2 break-all font-mono text-[12.5px] text-danger">Found instead: {r.observed_value}</div>}
+          </div>
+        );
+      })}
+    </div>
   );
 }

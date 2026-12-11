@@ -47,6 +47,7 @@ def test_catalog_entries_have_fields():
     (["ns1-05.azure-dns.com"], "Microsoft Azure DNS"),
     (["ns1.truehost.co.ke"], "Truehost (cPanel)"),
     (["launch1.spaceship.net"], "Spaceship"),
+    (["ns1.stableserver.net", "ns2.stableserver.net"], "hosting.com"),
     (["ns1.notadomain-we-know.example"], None),
     ([], None),
 ])
@@ -56,3 +57,7 @@ def test_dns_host_name(ns, name):
 
 def test_google_does_not_swallow_googledomains():
     assert catalog.dns_host_name(["ns-cloud-a1.googledomains.com"]) == "Google Domains (now Squarespace)"
+
+
+def test_hosting_com_own_dns_is_not_cpanel():
+    assert catalog.guess_from_nameservers(["ns1.stableserver.net"]) is None
