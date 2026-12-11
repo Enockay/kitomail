@@ -10,10 +10,34 @@ class kitomail extends rcube_plugin
 
     public function init()
     {
+        $this->add_hook('startup', [$this, 'check_session']);
         $this->add_hook('render_page', [$this, 'render_page']);
         $this->add_hook('template_object_loginform', [$this, 'login_form']);
         $this->add_hook('authenticate', [$this, 'authenticate']);
         $this->include_stylesheet('kitomail.css');
+    }
+
+    /**
+     * A signed-in session whose stored password can no longer be decrypted (for example one made before the
+     * encryption key changed) can never reach the mailbox: Roundcube would show an empty inbox and
+     * "Empty password". End it and send the person to the login page instead.
+     */
+    public function check_session($args)
+    {
+        $rc = rcmail::get_instance();
+        if (empty($_SESSION['user_id']) || $args['task'] === 'login' || $args['action'] === 'logout') {
+            return $args;
+        }
+        if ((string) $rc->decrypt($_SESSION['password'] ?? '') !== '') {
+            return $args;
+        }
+        $rc->kill_session();
+        if ($rc->output->ajax_call || $rc->output->type === 'js') {
+            $rc->output->redirect(['_task' => 'login'], 0);
+        } else {
+            header('Location: ./?_task=login&_err=session');
+        }
+        exit;
     }
 
     /** Webmail providers people often type here by mistake (phones auto-fill them). */
