@@ -68,3 +68,11 @@ $config['enable_installer'] = false;
 $config['identities_level'] = 3; // the sender is always the mailbox's own address
 $config['plugins'] = array_values(array_unique(array_merge($config['plugins'] ?? [],
     ['kitomail', 'archive', 'zipdownload', 'markasjunk', 'newmail_notifier', 'emoticons', 'attachment_reminder'])));
+
+// New mail: the inbox is checked every minute; when something arrives, play a sound and show a pop-up
+// (once the browser is allowed to). People can change this under Settings > Preferences > Mailbox View.
+$config['refresh_interval'] = 60;
+$config['newmail_notifier_basic'] = true;
+$config['newmail_notifier_sound'] = true;
+$config['newmail_notifier_desktop'] = true;
+$config['newmail_notifier_desktop_timeout'] = 15;

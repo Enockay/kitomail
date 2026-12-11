@@ -8,3 +8,8 @@ body, input, textarea, select, button, .btn { font-family: Manrope, system-ui, -
 .kitomail-note { margin: 1rem 0 0; color: #64708a; font-size: .85rem; text-align: center; line-height: 1.5; }
 
 #layout-menu #logo { max-height: 36px; margin: .4rem auto; }
+
+#kitomail-notify { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; padding: .6rem .75rem;
+    background: #e8edff; border-bottom: 1px solid #c9d3fb; font-size: .875rem; color: #0e1a2b; }
+#kitomail-notify span { flex: 1 1 12rem; }
+#kitomail-notify .btn { padding: .25rem .7rem; font-size: .8rem; border-radius: 8px; text-transform: none; }

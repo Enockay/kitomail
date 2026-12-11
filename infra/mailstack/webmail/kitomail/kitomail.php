@@ -15,6 +15,7 @@ class kitomail extends rcube_plugin
         $this->add_hook('template_object_loginform', [$this, 'login_form']);
         $this->add_hook('authenticate', [$this, 'authenticate']);
         $this->include_stylesheet('kitomail.css');
+        $this->include_script('kitomail.js');
     }
 
     /**
