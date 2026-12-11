@@ -29,6 +29,8 @@ class ProviderOut(BaseModel):
     summary: str
     fields: list[ProviderFieldOut]
     steps: list[str]
+    who: str
+    note: str | None
     docs_url: str | None
 
 

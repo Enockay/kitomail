@@ -2446,6 +2446,10 @@ export interface components {
             fields: components["schemas"]["ProviderFieldOut"][];
             /** Steps */
             steps: string[];
+            /** Who */
+            who: string;
+            /** Note */
+            note: string | null;
             /** Docs Url */
             docs_url: string | null;
         };

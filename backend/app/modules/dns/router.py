@@ -39,7 +39,8 @@ def _plan_out(p) -> PlanOut:
 @router.get("/dns-providers", response_model=list[ProviderOut])
 async def providers(ctx: Admin) -> list[ProviderOut]:
     """What can be connected, and which credentials each provider needs."""
-    return [ProviderOut(code=p.code, name=p.name, summary=p.summary, steps=list(p.steps), docs_url=p.docs_url,
+    return [ProviderOut(code=p.code, name=p.name, summary=p.summary, steps=list(p.steps),
+                        who=p.who, note=p.note, docs_url=p.docs_url,
                         fields=[ProviderFieldOut(key=f.key, label=f.label, secret=f.secret,
                                                  placeholder=f.placeholder, help=f.help) for f in p.fields])
             for p in catalog.CATALOG.values()]

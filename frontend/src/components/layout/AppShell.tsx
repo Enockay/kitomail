@@ -136,11 +136,13 @@ export function AppShell() {
       </header>
       {menuOpen && <div className="sticky top-[68px] z-30 bg-navy px-3.5 pb-4 md:hidden">{nav}</div>}
 
-      <aside className="hidden w-[248px] flex-none flex-col gap-1 overflow-y-auto bg-navy px-3.5 py-[22px] md:sticky md:top-0 md:flex md:h-screen">
-        <div className="px-2 pb-[26px] pt-0.5"><Logo /></div>
-        {nav}
-        <div className="mt-auto"><PlanCard /></div>
-      </aside>
+      <div className="hidden w-[248px] flex-none bg-navy md:block">
+        <aside className="sticky top-0 flex h-screen flex-col gap-1 overflow-y-auto px-3.5 py-[22px]">
+          <div className="px-2 pb-[26px] pt-0.5"><Logo /></div>
+          {nav}
+          <div className="mt-auto"><PlanCard /></div>
+        </aside>
+      </div>
 
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-20 flex items-center gap-3.5 border-b border-border bg-surface/95 px-[clamp(18px,3vw,40px)] py-3.5 backdrop-blur max-md:top-[68px]">

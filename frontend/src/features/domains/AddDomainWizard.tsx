@@ -33,10 +33,11 @@ export function AddDomainWizard() {
     enabled: step === 1 && !!name, staleTime: 60_000 });
   const connections = useQuery({ queryKey: ["dns-connections"], queryFn: connectionsApi.list, enabled: step === 1 });
 
-  // Preselect what the nameservers point at; fall back to the first provider.
+  // Preselect what the nameservers point at. Nameservers we cannot connect to mean adding records by hand.
   useEffect(() => {
     if (step !== 1 || method !== null || !providers.data || detected.isLoading) return;
-    setMethod(detected.data?.provider ?? providers.data[0]?.code ?? MANUAL);
+    const ns = detected.data?.nameservers ?? [];
+    setMethod(detected.data?.provider ?? (ns.length ? MANUAL : providers.data[0]?.code ?? MANUAL));
   }, [step, method, providers.data, detected.isLoading, detected.data]);
 
   const provider = providers.data?.find((p) => p.code === method);
@@ -51,9 +52,10 @@ export function AddDomainWizard() {
     },
   });
 
-  const choices: [string, string, string][] = [
-    ...(providers.data ?? []).map((p): [string, string, string] => [p.code, `Connect ${p.name}`, p.summary]),
-    [MANUAL, "I will add records myself", "Works with any DNS provider. You copy and paste, we check."],
+  const choices: [string, string, string, string][] = [
+    ...(providers.data ?? []).map((p): [string, string, string, string] => [p.code, `Connect ${p.name}`, p.who, p.summary]),
+    [MANUAL, "I will add records myself", "Your domain is anywhere else (GoDaddy, Namecheap, Cloudflare, a local registrar), or you are not sure.",
+      "Works with every provider. We show each record to copy, and check it for you."],
   ];
 
   return (
@@ -80,10 +82,10 @@ export function AddDomainWizard() {
 
       {step === 1 && (
         <div className="flex max-w-[860px] flex-col gap-[18px]">
-          <DetectedNote nameservers={detected.data?.nameservers} provider={providers.data?.find((p) => p.code === detected.data?.provider)}
-            loading={detected.isLoading} />
+          <WhichOne nameservers={detected.data?.nameservers} loading={detected.isLoading}
+            provider={providers.data?.find((p) => p.code === detected.data?.provider)} />
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" role="radiogroup" aria-label="DNS method">
-            {choices.map(([value, title, text]) => (
+            {choices.map(([value, title, who, text]) => (
               <button key={value} type="button" role="radio" aria-checked={method === value}
                 onClick={() => { setMethod(value); setConnectionId(null); }}
                 className={`rounded-[14px] border-2 bg-surface p-5 text-left ${method === value ? "border-primary" : "border-border"}`}>
@@ -91,10 +93,23 @@ export function AddDomainWizard() {
                   {title}
                   {value === detected.data?.provider && <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[11.5px] font-bold text-primary">Your DNS</span>}
                 </div>
-                <div className="mt-1 text-[14.5px] text-muted">{text}</div>
+                <div className="mt-2 text-[13.5px] font-semibold text-text">Choose this if: <span className="font-normal">{who}</span></div>
+                <div className="mt-1 text-[13.5px] text-muted">{text}</div>
               </button>
             ))}
           </div>
+
+          {method === MANUAL && (
+            <section className="card">
+              <h2 className="h2 mb-2">What happens next</h2>
+              <ol className="list-decimal space-y-1.5 pl-5 text-[14.5px] text-muted">
+                <li>We show you a short list of records (MX, TXT and a few others) with a <b className="text-text">Copy</b> button for each.</li>
+                <li>Sign in where your domain's DNS is managed and add each record there, exactly as shown.</li>
+                <li>We check your domain every few minutes and tell you when each record is right. Mail starts working when all are green.</li>
+              </ol>
+              <p className="mt-3 text-[13.5px] text-muted">Changes usually show within an hour, sometimes up to a day.</p>
+            </section>
+          )}
 
           {provider && (
             <ProviderCard key={provider.code} provider={provider} domain={name} saved={usable}
@@ -108,6 +123,9 @@ export function AddDomainWizard() {
               onClick={() => addDomain.mutate()}>
               {method === MANUAL ? "Show me the records" : "Build the DNS plan"}
             </Button>
+            {method && method !== MANUAL && !connectionId && (
+              <span className="self-center text-[13.5px] text-muted">Save and test the connection above first.</span>
+            )}
           </div>
         </div>
       )}
@@ -115,17 +133,40 @@ export function AddDomainWizard() {
   );
 }
 
-function DetectedNote({ nameservers, provider, loading }:
+/** ns1.truehost.co.ke -> truehost.co.ke: the company behind a nameserver, for plain-language hints. */
+function company(ns: string): string {
+  const parts = ns.split(".");
+  const take = parts.length > 2 && ["co", "or", "ac", "go", "ne", "com", "net", "org"].includes(parts[parts.length - 2]) ? 3 : 2;
+  return parts.slice(-take).join(".");
+}
+
+function WhichOne({ nameservers, provider, loading }:
   { nameservers?: string[]; provider?: DnsProviderInfo; loading: boolean }) {
-  if (loading) return <p className="text-[14px] text-muted">Checking where this domain's DNS is hosted…</p>;
-  if (!nameservers?.length) return null;
+  const ns = nameservers ?? [];
+  const where = [...new Set(ns.map(company))].join(", ");
   return (
-    <p className="text-[14px] text-muted">
-      Nameservers: <span className="font-mono text-ink">{nameservers.join(", ")}</span>
-      {provider ? <> — that looks like <b className="text-ink">{provider.name}</b>.</>
-        : <> — not a provider we connect to yet, so adding the records yourself is the way.</>}
-    </p>
+    <section className="rounded-[14px] border border-primary/30 bg-primary-soft px-5 py-4 text-[14.5px]">
+      <div className="font-extrabold text-primary-ink">Which option should I choose?</div>
+      <p className="mt-1 text-text">
+        Choose the company where your domain's DNS is managed. That is where its nameservers point: usually where you
+        bought the domain, or your web hosting company if you moved it there.
+      </p>
+      <p className="mt-2 text-text">
+        {loading ? "Checking where this domain's DNS is managed…"
+          : provider ? <>We checked: this domain's DNS is at <b>{where}</b>, so choose <b>Connect {provider.name}</b>. We selected it for you.</>
+          : ns.length ? <>We checked: this domain's DNS is at <b>{where}</b>. We cannot connect to that company automatically yet, so
+              choose <b>I will add records myself</b>. We selected it for you.</>
+          : <>We could not see any nameservers for this domain. If you only just bought it, wait a few minutes and come back. Otherwise
+              pick the company where you manage it, or add the records yourself.</>}
+      </p>
+      {ns.length > 0 && <p className="mt-1.5 text-[13px] text-muted">Nameservers: <span className="font-mono">{ns.join(", ")}</span></p>}
+    </section>
   );
+}
+
+/** Steps use **text** for the names of buttons and menus. */
+function Rich({ text }: { text: string }) {
+  return <>{text.split("**").map((part, i) => (i % 2 ? <b key={i} className="text-text">{part}</b> : part))}</>;
 }
 
 function ProviderCard({ provider, domain, saved, connectionId, onConnected }: {
@@ -165,11 +206,20 @@ function ProviderCard({ provider, domain, saved, connectionId, onConnected }: {
   return (
     <section className="card">
       <h2 className="h2 mb-1">Connect {provider.name}</h2>
-      <ol className="mb-4 list-decimal space-y-1 pl-5 text-[14.5px] text-muted">
-        {provider.steps.map((s) => <li key={s}>{s}</li>)}
+      <p className="mb-3 text-[14.5px] text-muted">Do this once. After that we add and fix your mail records for you.</p>
+      <ol className="mb-4 flex list-none flex-col gap-2.5 p-0">
+        {provider.steps.map((s, i) => (
+          <li key={s} className="flex gap-3 text-[14.5px] text-muted">
+            <span className="grid h-6 w-6 flex-none place-items-center rounded-full bg-primary text-[12.5px] font-bold text-white">{i + 1}</span>
+            <span className="pt-0.5"><Rich text={s} /></span>
+          </li>
+        ))}
       </ol>
+      {provider.note && (
+        <p className="mb-4 rounded-xl bg-bg px-4 py-3 text-[14px] text-text">{provider.note}</p>
+      )}
       <p className="mb-4 text-[13.5px] text-muted">We store these encrypted and never show them again.
-        {provider.docs_url && <> <a className="font-semibold text-primary" href={provider.docs_url} target="_blank" rel="noreferrer">Help</a></>}
+        {provider.docs_url && <> <a className="font-semibold text-primary" href={provider.docs_url} target="_blank" rel="noreferrer">{provider.name} help</a></>}
       </p>
 
       {saved.length > 0 && (
