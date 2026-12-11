@@ -68,13 +68,13 @@ select.input {
 }
 
 /* Landing: sections rise in once as they scroll into view, and the address caret blinks. */
-.km-reveal { opacity: 0; transform: translateY(18px); transition: opacity .7s ease, transform .7s ease; }
-.km-reveal.km-in { opacity: 1; transform: none; }
+.js .km-reveal { opacity: 0; transform: translateY(18px); transition: opacity .7s ease, transform .7s ease; }
+.js .km-reveal.km-in { opacity: 1; transform: none; }
 @keyframes km-blink { 50% { opacity: 0; } }
 .km-caret { animation: km-blink 1s steps(1) infinite; }
 @keyframes km-glow { 0%, 100% { transform: translate(0, 0) scale(1); } 50% { transform: translate(-40px, 30px) scale(1.1); } }
 .km-glow { animation: km-glow 14s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) {
-  .km-reveal { opacity: 1; transform: none; transition: none; }
+  .js .km-reveal { opacity: 1; transform: none; transition: none; }
   .km-caret, .km-glow { animation: none; }
 }

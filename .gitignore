@@ -31,3 +31,4 @@ secrets/
 
 # Celery beat runtime state
 celerybeat-schedule*
+frontend/dist-ssr/

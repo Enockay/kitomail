@@ -48,10 +48,12 @@ const PLANS = [
 
 const INCLUDED = ["DNS setup and repair", "Phone setup links", "Webmail", "Spam filtering", "DKIM signing", "Daily health checks"];
 
-const FAQ = [
+export const FAQ = [
   { q: "Do I need to buy a new domain?", a: "No. Use the domain you already have. If your website is on it, it keeps working: we only add the records email needs." },
   { q: "My domain is not on Spaceship. Can I still use KitoMail?", a: "Yes. We show you each record to add at your provider, with copy buttons, and we check them for you until they are right." },
   { q: "Will my emails land in spam?", a: "Every message is signed with DKIM and covered by SPF and DMARC, the checks Gmail and Outlook look for. We watch those records all day and tell you if one breaks." },
+  { q: "Can I use my .co.ke domain?", a: "Yes. KitoMail works with any domain you own, wherever you bought it: .co.ke, .ke, .com, .org and the rest. You keep the domain and your website; we only add the records email needs." },
+  { q: "How long does setup take?", a: "Adding your domain and creating mailboxes takes a few minutes. New DNS records usually start working within an hour, though a few providers take longer. We check them for you and tell you the moment mail is ready." },
   { q: "Which apps work?", a: "Every mailbox works in the browser at mail.kitomailer.com, with nothing to install. It also works in any app that speaks IMAP and SMTP: the iPhone and Android mail apps, Gmail, Outlook, Apple Mail and Thunderbird. iPhones get a one-tap setup profile." },
   { q: "How do I pay?", a: "With M-Pesa, Airtel Money, Visa or Mastercard. You pay for 1, 3 or 12 months at a time and nothing renews on its own. We remind you three days before your plan ends." },
   { q: "What happens after the trial?", a: "The trial needs no card. If you do not choose a plan, sending pauses but mail keeps arriving, so nothing is lost while you decide." },
@@ -128,8 +130,8 @@ function Hero() {
           Business email on your own domain, <span className="bg-gradient-to-r from-[#8EA6FF] via-[#7DD3FC] to-[#5EEAD4] bg-clip-text text-transparent">set up for you.</span>
         </h1>
         <p className="mx-auto mt-6 max-w-[620px] text-[17px] leading-relaxed text-navy-text sm:text-[19px]">
-          Give your team addresses like you@yourbusiness.co.ke. We add the DNS records, create the mailboxes and get
-          every phone reading mail. No IT person needed.
+          Professional email hosting for businesses in Kenya. Give your team addresses like you@yourbusiness.co.ke:
+          we add the DNS records, create the mailboxes and get every phone reading mail. No IT person needed.
         </p>
         <div className="mt-9 flex flex-col justify-center gap-3 sm:flex-row">
           <ButtonLink to="/register" className="!min-h-[52px] !px-7 !text-[15.5px]">
@@ -336,7 +338,7 @@ function Plans() {
       <div aria-hidden className="pointer-events-none absolute left-1/2 top-1/3 h-[420px] w-[900px] -translate-x-1/2 rounded-full bg-primary/30 blur-[120px]" />
       <Container>
         <Heading light center eyebrow="Plans" title="Start free, grow when you need to"
-          body="Pay for 1, 3 or 12 months at a time. Nothing renews without you." />
+          body="Business email plans for a single shop up to an agency managing many domains. Pay for 1, 3 or 12 months at a time. Nothing renews without you." />
         <div className="relative mt-14 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
           {plans.map((p) => (
             <div key={p.name} className={`relative flex flex-col rounded-2xl border p-7 ${p.featured ? "border-white bg-white shadow-[0_40px_80px_-30px_rgba(53,86,232,.9)]" : "border-white/10 bg-white/[.05] text-white backdrop-blur"}`}>
@@ -456,7 +458,7 @@ function Footer() {
         <div>
           <Logo />
           <p className="mt-4 max-w-[340px] text-[14.5px] leading-relaxed text-navy-text">
-            Business email on your own domain, with the DNS, phones and deliverability looked after for you.
+            Business email hosting in Kenya, on your own domain, with the DNS, phones and deliverability looked after for you.
           </p>
         </div>
         {cols.map((c) => (
