@@ -14,6 +14,7 @@ MODEL_MODULES = [
     "app.modules.audit.models",
     "app.modules.outbox.models",
     "app.modules.admin.models",
+    "app.modules.transactional.models",
 ]
 
 

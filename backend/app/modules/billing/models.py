@@ -22,6 +22,7 @@ class Plan(Base, IdMixin, TimestampMixin):
     max_aliases: Mapped[int] = mapped_column(Integer)
     storage_mb_per_mailbox: Mapped[int] = mapped_column(Integer)
     outbound_per_day_per_mailbox: Mapped[int] = mapped_column(Integer)
+    api_emails_per_day: Mapped[int] = mapped_column(Integer, default=1000, server_default="1000")
     relay_included: Mapped[bool] = mapped_column(Boolean, default=True)
     features: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)

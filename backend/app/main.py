@@ -73,6 +73,11 @@ def create_app() -> FastAPI:
     from app.modules.admin.router import router as admin_router
     app.include_router(admin_router, prefix="/api/v1")
     app.include_router(plans_router, prefix="/api/v1")
+    from app.modules.transactional.public_api import create_public_app
+    from app.modules.transactional.router import router as email_api_router
+    app.include_router(email_api_router, prefix="/api/v1")
+    # The public Email API, documented on its own (https://api.kitomailer.com/v1/openapi.json).
+    app.mount("/v1", create_public_app())
 
     return app
 

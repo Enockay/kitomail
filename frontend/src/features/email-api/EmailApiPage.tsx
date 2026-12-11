@@ -1,0 +1,325 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState, type FormEvent } from "react";
+import { Link } from "react-router-dom";
+import { errorMessage } from "@/api/client";
+import { domainsApi } from "@/api/domains";
+import { API_BASE, emailApi, type ApiEmail, type ApiKey, type ApiKeyCreated } from "@/api/emailApi";
+import { InlineAlert } from "@/components/feedback/InlineAlert";
+import { StatusChip, type Tone } from "@/components/feedback/StatusChip";
+import { PageHeader } from "@/components/layout/PageHeader";
+import { Button } from "@/components/ui/Button";
+import { Card } from "@/components/ui/Card";
+import { CopyButton, CopyField } from "@/components/ui/CopyField";
+import { Dialog } from "@/components/ui/Dialog";
+import { Field, Select } from "@/components/ui/Field";
+import { useDebounce } from "@/hooks/useDebounce";
+import { formatDate, timeAgo } from "@/lib/format";
+import { useCurrentRole } from "@/routes/guards";
+
+const SENDABLE = ["active", "degraded"];
+const PAGE = 25;
+const EMAIL_STATUS: Record<string, [Tone, string]> = {
+  queued: ["warn", "Queued"], sent: ["ok", "Sent"], failed: ["danger", "Failed"],
+};
+
+function EmailStatus({ status }: { status: string }) {
+  const [tone, label] = EMAIL_STATUS[status] ?? ["neutral", status];
+  return <StatusChip tone={tone} label={label} />;
+}
+
+export function EmailApiPage() {
+  const role = useCurrentRole();
+  const canManage = role === "owner" || role === "admin";
+  const domains = useQuery({ queryKey: ["domains"], queryFn: domainsApi.list });
+  const sendable = domains.data?.filter((d) => SENDABLE.includes(d.status)) ?? [];
+
+  return (
+    <>
+      <PageHeader title="Email API"
+        subtitle="Send receipts, sign-in codes and alerts from your own app, from any address on your domains." />
+      <UsageCard />
+      {domains.data && sendable.length === 0 && (
+        <InlineAlert tone="warn" title="No domain is ready to send yet">
+          The API sends from domains whose DNS is set up. <Link to="/domains">Finish a domain</Link> first.
+        </InlineAlert>
+      )}
+      <QuickStart domain={sendable[0]?.name} />
+      {canManage && <KeysCard domains={sendable} />}
+      <EmailsCard />
+    </>
+  );
+}
+
+function UsageCard() {
+  const usage = useQuery({ queryKey: ["api-usage"], queryFn: emailApi.usage, refetchInterval: 30_000 });
+  const u = usage.data;
+  if (usage.isError) return <InlineAlert>{errorMessage(usage.error)}</InlineAlert>;
+  if (!u) return null;
+  const pct = Math.min(100, Math.round((u.sent_today / Math.max(1, u.daily_limit)) * 100));
+  const resets = new Date(u.resets_at).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+  return (
+    <Card title="Sent today" subtitle={`Resets at ${resets} your time (midnight UTC). Each recipient counts once.`}>
+      <div className="flex items-baseline gap-2">
+        <span className="text-[30px] font-extrabold tracking-[-0.02em]">{u.sent_today.toLocaleString()}</span>
+        <span className="text-[15px] text-muted">of {u.daily_limit.toLocaleString()} emails</span>
+      </div>
+      <div className="mt-2 h-2 overflow-hidden rounded-full bg-neutral-soft" role="progressbar"
+        aria-valuenow={u.sent_today} aria-valuemin={0} aria-valuemax={u.daily_limit} aria-label="Emails sent today">
+        <div className={`h-full rounded-full ${pct >= 90 ? "bg-danger" : "bg-primary"}`} style={{ width: `${pct}%` }} />
+      </div>
+      {u.daily_limit < u.plan_limit && (
+        <p className="mt-3 text-[13.5px] text-muted">
+          New accounts start lower while we get to know your sending. Your limit rises to {u.plan_limit.toLocaleString()} a
+          day automatically.
+        </p>
+      )}
+    </Card>
+  );
+}
+
+function QuickStart({ domain }: { domain?: string }) {
+  const from = `you@${domain ?? "yourdomain.com"}`;
+  const curl = [
+    `curl ${API_BASE}/emails \\`,
+    `  -H "Authorization: Bearer $KITOMAIL_API_KEY" \\`,
+    `  -H "Content-Type: application/json" \\`,
+    `  -d '{`,
+    `    "from": "Your Shop <${from}>",`,
+    `    "to": ["customer@example.com"],`,
+    `    "subject": "Your order is confirmed",`,
+    `    "html": "<p>Thanks for your order!</p>"`,
+    `  }'`,
+  ].join("\n");
+  return (
+    <Card title="Send your first email" subtitle="Create a key below, then call the API from your server. Never put the key in a website or phone app.">
+      <div className="mb-3"><CopyField label="Endpoint" value={`POST ${API_BASE}/emails`} /></div>
+      <div className="relative overflow-hidden rounded-xl bg-navy">
+        <div className="absolute right-2 top-2"><CopyButton value={curl} label="example" /></div>
+        <pre className="m-0 overflow-x-auto p-4 pr-20 font-mono text-[13px] leading-relaxed text-white"><code>{curl}</code></pre>
+      </div>
+      <p className="mt-3 text-[13.5px] text-muted">
+        The answer is <code className="font-mono">202</code> with the message id. Send
+        an <code className="font-mono">Idempotency-Key</code> header to make retries safe. Full reference:{" "}
+        <a href={`${API_BASE}/openapi.json`} target="_blank" rel="noreferrer" className="font-semibold text-primary underline">OpenAPI spec</a>.
+      </p>
+    </Card>
+  );
+}
+
+function KeysCard({ domains }: { domains: { id: string; name: string }[] }) {
+  const qc = useQueryClient();
+  const [creating, setCreating] = useState(false);
+  const [revoking, setRevoking] = useState<ApiKey | null>(null);
+  const keys = useQuery({ queryKey: ["api-keys"], queryFn: emailApi.keys });
+  const revoke = useMutation({
+    mutationFn: (id: string) => emailApi.revokeKey(id),
+    onSuccess: () => { setRevoking(null); qc.invalidateQueries({ queryKey: ["api-keys"] }); },
+  });
+  const active = keys.data?.filter((k) => !k.revoked_at) ?? [];
+  const domainName = (id: string | null) => (id ? domains.find((d) => d.id === id)?.name ?? "One domain" : "All domains");
+
+  return (
+    <Card title="API keys" subtitle="Each key can send as any address on your domains, or only on the one you choose."
+      actions={<Button onClick={() => setCreating(true)}>Create key</Button>}>
+      {keys.isError && <InlineAlert>{errorMessage(keys.error)}</InlineAlert>}
+      {keys.data && active.length === 0 && <p className="py-4 text-center text-muted">No keys yet.</p>}
+      {active.length > 0 && (
+        <ul className="m-0 list-none p-0">
+          {active.map((k) => (
+            <li key={k.id} className="flex flex-wrap items-center gap-3 border-t border-border py-3 first:border-t-0">
+              <div className="min-w-0 flex-1">
+                <div className="text-[14.5px] font-bold">{k.name}</div>
+                <div className="break-all font-mono text-[12.5px] text-muted">{k.prefix}… · {domainName(k.domain_id)}</div>
+                <div className="text-[13px] text-muted sm:hidden">Last used: {timeAgo(k.last_used_at)}</div>
+              </div>
+              <div className="hidden text-right text-[13px] text-muted sm:block">
+                <div>Created {formatDate(k.created_at)}</div>
+                <div>Last used: {timeAgo(k.last_used_at)}</div>
+              </div>
+              <Button variant="secondary" onClick={() => setRevoking(k)}>Revoke</Button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <CreateKeyDialog open={creating} onClose={() => setCreating(false)} domains={domains} />
+      <Dialog open={!!revoking} onClose={() => setRevoking(null)} title={`Revoke "${revoking?.name}"?`}>
+        <p className="mt-0 text-[14.5px] text-muted">
+          Apps using this key stop sending straight away. This cannot be undone; you can create a new key.
+        </p>
+        {revoke.isError && <InlineAlert>{errorMessage(revoke.error)}</InlineAlert>}
+        <div className="mt-4 flex justify-end gap-2.5">
+          <Button variant="secondary" onClick={() => setRevoking(null)}>Cancel</Button>
+          <Button variant="danger" loading={revoke.isPending} onClick={() => revoking && revoke.mutate(revoking.id)}>
+            Revoke key
+          </Button>
+        </div>
+      </Dialog>
+    </Card>
+  );
+}
+
+function CreateKeyDialog({ open, onClose, domains }:
+  { open: boolean; onClose: () => void; domains: { id: string; name: string }[] }) {
+  const qc = useQueryClient();
+  const [name, setName] = useState("");
+  const [domainId, setDomainId] = useState("");
+  const [created, setCreated] = useState<ApiKeyCreated | null>(null);
+  const create = useMutation({
+    mutationFn: () => emailApi.createKey({ name: name.trim(), domain_id: domainId || null }),
+    onSuccess: (k) => { setCreated(k); qc.invalidateQueries({ queryKey: ["api-keys"] }); },
+  });
+  const close = () => { setName(""); setDomainId(""); setCreated(null); create.reset(); onClose(); };
+  const submit = (e: FormEvent) => { e.preventDefault(); if (name.trim()) create.mutate(); };
+
+  if (created) {
+    return (
+      <Dialog open={open} onClose={close} title="Your new API key">
+        <InlineAlert tone="warn">Copy it now. For your safety we only show it once.</InlineAlert>
+        <div className="mt-3"><CopyField label={created.name} value={created.key} /></div>
+        <p className="text-[13.5px] text-muted">
+          Store it in your app's settings or secrets, for example as <code className="font-mono">KITOMAIL_API_KEY</code>.
+        </p>
+        <div className="mt-4 flex justify-end"><Button onClick={close}>Done</Button></div>
+      </Dialog>
+    );
+  }
+  return (
+    <Dialog open={open} onClose={close} title="Create an API key">
+      <form onSubmit={submit} className="flex flex-col gap-3.5">
+        <Field label="Name" name="key-name" placeholder="Shop website" maxLength={80} autoFocus required
+          value={name} onChange={(e) => setName(e.target.value)} hint="So you know which app uses it." />
+        <Select label="Can send from" value={domainId} onChange={(e) => setDomainId(e.target.value)}>
+          <option value="">All my domains</option>
+          {domains.map((d) => <option key={d.id} value={d.id}>Only {d.name}</option>)}
+        </Select>
+        {create.isError && <InlineAlert>{errorMessage(create.error)}</InlineAlert>}
+        <div className="mt-1 flex justify-end gap-2.5">
+          <Button type="button" variant="secondary" onClick={close}>Cancel</Button>
+          <Button type="submit" loading={create.isPending} disabled={!name.trim()}>Create key</Button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
+function EmailsCard() {
+  const [search, setSearch] = useState("");
+  const [status, setStatus] = useState("");
+  const [page, setPage] = useState(0);
+  const [open, setOpen] = useState<ApiEmail | null>(null);
+  const q = useDebounce(search, 300);
+  const list = useQuery({
+    queryKey: ["api-emails", q, status, page],
+    queryFn: () => emailApi.emails({ q: q || undefined, status: status || undefined, limit: PAGE, offset: page * PAGE }),
+    refetchInterval: (query) => (query.state.data?.items.some((m) => m.status === "queued") ? 3000 : 30_000),
+  });
+  const total = list.data?.total ?? 0;
+  const rows = list.data?.items ?? [];
+
+  return (
+    <Card title="Sent with the API" subtitle="Every message your apps sent, newest first. Click one for details.">
+      <div className="mb-3 flex flex-wrap gap-2.5">
+        <div className="w-full sm:w-auto sm:flex-[0_1_280px]">
+          <label className="sr-only" htmlFor="api-search">Search by recipient or subject</label>
+          <input id="api-search" type="search" className="input" placeholder="Search recipient or subject"
+            value={search} onChange={(e) => { setSearch(e.target.value); setPage(0); }} />
+        </div>
+        <div className="min-w-0 flex-1 sm:flex-[0_1_180px]">
+          <Select label="Filter by status" hideLabel value={status} onChange={(e) => { setStatus(e.target.value); setPage(0); }}>
+            <option value="">Any status</option>
+            <option value="queued">Queued</option>
+            <option value="sent">Sent</option>
+            <option value="failed">Failed</option>
+          </Select>
+        </div>
+      </div>
+      {list.isError && <InlineAlert>{errorMessage(list.error)}</InlineAlert>}
+      <ul className="m-0 list-none p-0 sm:hidden">
+        {rows.map((m) => (
+          <li key={m.id} className="border-t border-border first:border-t-0">
+            <button type="button" onClick={() => setOpen(m)}
+              className="flex w-full items-start gap-3 bg-transparent px-0 py-3 text-left text-text">
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[14.5px] font-bold">{m.subject}</span>
+                <span className="block break-all font-mono text-[12.5px] text-muted">
+                  {m.to[0]}{m.recipients > 1 && ` +${m.recipients - 1}`}
+                </span>
+                <span className="block text-[12.5px] text-muted">{timeAgo(m.created_at)}</span>
+              </span>
+              <EmailStatus status={m.status} />
+            </button>
+          </li>
+        ))}
+        {list.data && rows.length === 0 && (
+          <li className="py-6 text-center text-muted">{q || status ? "No messages match." : "Nothing sent through the API yet."}</li>
+        )}
+      </ul>
+      <div className="hidden overflow-x-auto sm:block">
+        <table className="data-table min-w-[640px]">
+          <thead><tr><th>To</th><th>Subject</th><th>Status</th><th className="!text-right">When</th></tr></thead>
+          <tbody>
+            {rows.map((m) => (
+              <tr key={m.id} className="cursor-pointer hover:bg-neutral-soft/40" onClick={() => setOpen(m)}>
+                <td className="py-3">
+                  <span className="block break-all font-mono text-[13px]">{m.to[0]}</span>
+                  {m.recipients > 1 && <span className="text-[12.5px] text-muted">+{m.recipients - 1} more</span>}
+                </td>
+                <td className="max-w-[280px] truncate">
+                  <button type="button" className="max-w-full truncate bg-transparent p-0 text-left font-semibold text-text"
+                    onClick={(e) => { e.stopPropagation(); setOpen(m); }}>{m.subject}</button>
+                </td>
+                <td><EmailStatus status={m.status} /></td>
+                <td className="text-right text-muted">{timeAgo(m.created_at)}</td>
+              </tr>
+            ))}
+            {list.data && rows.length === 0 && (
+              <tr><td colSpan={4} className="py-6 text-center text-muted">
+                {q || status ? "No messages match." : "Nothing sent through the API yet."}
+              </td></tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+      {total > PAGE && (
+        <div className="mt-3 flex items-center justify-between text-[13.5px] text-muted">
+          <span>{page * PAGE + 1}–{Math.min(total, (page + 1) * PAGE)} of {total.toLocaleString()}</span>
+          <div className="flex gap-2">
+            <Button variant="secondary" disabled={page === 0} onClick={() => setPage(page - 1)}>Newer</Button>
+            <Button variant="secondary" disabled={(page + 1) * PAGE >= total} onClick={() => setPage(page + 1)}>Older</Button>
+          </div>
+        </div>
+      )}
+      <EmailDialog email={open} onClose={() => setOpen(null)} />
+    </Card>
+  );
+}
+
+function EmailDialog({ email, onClose }: { email: ApiEmail | null; onClose: () => void }) {
+  if (!email) return null;
+  const rows: [string, string][] = [
+    ["From", email.from_name ? `${email.from_name} <${email.from_email}>` : email.from_email],
+    ["To", email.to.join(", ")],
+    ...(email.cc.length ? [["Cc", email.cc.join(", ")] as [string, string]] : []),
+    ...(email.bcc.length ? [["Bcc", email.bcc.join(", ")] as [string, string]] : []),
+    ...(email.reply_to ? [["Reply-To", email.reply_to] as [string, string]] : []),
+    ["Accepted", new Date(email.created_at).toLocaleString()],
+    ...(email.sent_at ? [["Handed to mail server", new Date(email.sent_at).toLocaleString()] as [string, string]] : []),
+    ...(email.tags.length ? [["Tags", email.tags.join(", ")] as [string, string]] : []),
+    ["Message id", email.id],
+  ];
+  return (
+    <Dialog open onClose={onClose} title={email.subject}>
+      <div className="mb-3"><EmailStatus status={email.status} /></div>
+      {email.error && <InlineAlert title="Why it failed">{email.error}</InlineAlert>}
+      <dl className="m-0 text-[14px]">
+        {rows.map(([k, v]) => (
+          <div key={k} className="flex gap-3 border-t border-border py-2">
+            <dt className="w-[110px] flex-none text-muted">{k}</dt>
+            <dd className="m-0 min-w-0 break-all">{v}</dd>
+          </div>
+        ))}
+      </dl>
+      <div className="mt-4 flex justify-end"><Button variant="secondary" onClick={onClose}>Close</Button></div>
+    </Dialog>
+  );
+}

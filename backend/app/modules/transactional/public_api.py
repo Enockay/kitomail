@@ -1,0 +1,132 @@
+"""The public Email API at https://api.kitomailer.com/v1, with its own OpenAPI document (the published docs).
+
+Mounted on the main app at /v1. Authentication is an API key, not a user session.
+"""
+
+import uuid
+from typing import Annotated, Any
+
+from fastapi import APIRouter, Depends, FastAPI, Header, Query, status
+
+from app.core.deps import DB
+from app.core.errors import install_handlers
+
+from . import service
+from .schemas import EmailAccepted, EmailList, EmailOut, SendEmail, SendingDomain, Usage
+
+DESCRIPTION = """
+Send email from your own domain with one HTTP request: order confirmations, receipts, one-time codes,
+password resets and other messages your app sends to one person at a time.
+
+**Base URL:** `https://api.kitomailer.com/v1`
+
+### Authentication
+Create a key under **Email API** in the KitoMail dashboard and send it in every request:
+
+```
+Authorization: Bearer km_live_xxxxxxxxxxxxxxxx
+```
+
+Keep keys secret: use them only from your server, never in a browser or mobile app.
+
+### Sending domains
+The `from` address must be on a domain you added to KitoMail and whose DNS setup is complete. SPF and DKIM
+are already in place for it, so your mail is signed and trusted by Gmail, Outlook and others.
+
+### Limits
+* **Daily:** each recipient (to, cc and bcc) counts once. Trial plans send up to 100 a day, paid plans up to
+  1,000. New accounts start lower (100 a day in the first week, 300 in the second). The count resets at
+  midnight UTC. See `GET /v1/usage`.
+* **Rate:** up to 10 requests per second per key.
+* **Size:** up to 50 recipients and 10 MB per email, attachments included.
+
+### Retries and idempotency
+Send an `Idempotency-Key` header (any unique string, such as your order id) and a retried request returns the
+original email instead of sending it twice.
+
+### Errors
+Every error has the same shape and an HTTP status that tells you what to do:
+
+```json
+{"code": "sender_not_allowed", "message": "example.com is not one of your domains...", "details": {}}
+```
+
+| Status | Meaning |
+|---|---|
+| 400 / 422 | The request is not valid. Fix it before retrying. |
+| 401 | Missing, wrong or revoked API key. |
+| 403 | This sender, domain or account may not send right now. |
+| 429 | Daily limit or rate limit reached. Retry after the reset, or slow down. |
+| 5xx | Our side. Retry with the same `Idempotency-Key`. |
+
+### Acceptable use
+The API is for transactional mail people expect from you. Newsletters, bought lists and unsolicited mail are not
+allowed; accounts that send them are paused.
+"""
+
+TAGS = [
+    {"name": "Emails", "description": "Send email and look up what you sent."},
+    {"name": "Account", "description": "Your sending domains and today's usage."},
+]
+
+
+async def caller(db: DB, authorization: Annotated[str | None, Header(
+        description="Bearer km_live_... (your API key)")] = None) -> service.Caller:
+    return await service.authenticate(db, authorization)
+
+
+Caller = Annotated[service.Caller, Depends(caller)]
+router = APIRouter()
+
+ERRORS: dict[int | str, dict[str, Any]] = {401: {"description": "Missing or invalid API key"},
+          403: {"description": "Sender or account not allowed"},
+          429: {"description": "Daily limit or rate limit reached"}}
+
+
+@router.post("/emails", response_model=EmailAccepted, status_code=status.HTTP_202_ACCEPTED, tags=["Emails"],
+             summary="Send an email", responses=ERRORS)
+async def send_email(body: SendEmail, c: Caller, db: DB,
+                     idempotency_key: Annotated[str | None, Header(max_length=200)] = None) -> EmailAccepted:
+    """Queues the email and returns its id at once. It is usually handed to the mail server within seconds;
+    follow it with `GET /v1/emails/{id}`."""
+    msg = await service.send(db, c, body, idempotency_key)
+    return EmailAccepted(id=msg.id, status=msg.status)
+
+
+@router.get("/emails/{email_id}", response_model=EmailOut, tags=["Emails"], summary="Get an email",
+            responses={404: {"description": "No such email in your account"}})
+async def get_email(email_id: uuid.UUID, c: Caller, db: DB) -> EmailOut:
+    return EmailOut.model_validate(await service.get_message(db, c.account.id, email_id))
+
+
+@router.get("/emails", response_model=EmailList, tags=["Emails"], summary="List emails")
+async def list_emails(c: Caller, db: DB, status: Annotated[str | None, Query(
+                          description="queued, sent or failed")] = None,
+                      q: Annotated[str | None, Query(max_length=120,
+                                                     description="Search subject, sender or recipient")] = None,
+                      limit: Annotated[int, Query(ge=1, le=100)] = 50,
+                      offset: Annotated[int, Query(ge=0)] = 0) -> EmailList:
+    """Newest first."""
+    rows, total = await service.list_messages(db, c.account.id, status, q, limit, offset)
+    return EmailList(items=[EmailOut.model_validate(m) for m in rows], total=total)
+
+
+@router.get("/domains", response_model=list[SendingDomain], tags=["Account"], summary="List sending domains")
+async def list_domains(c: Caller, db: DB) -> list[SendingDomain]:
+    rows = await service.sending_domains(db, c.account.id)
+    return [SendingDomain(name=d.name, status=d.status, can_send=d.status in service.SENDABLE
+                          and (c.key.domain_id is None or c.key.domain_id == d.id)) for d in rows]
+
+
+@router.get("/usage", response_model=Usage, tags=["Account"], summary="Today's usage")
+async def get_usage(c: Caller, db: DB) -> Usage:
+    return Usage(**await service.usage(db, c.account, c.plan))
+
+
+def create_public_app() -> FastAPI:
+    api = FastAPI(title="KitoMail Email API", version="1.0.0", description=DESCRIPTION, openapi_tags=TAGS,
+                  docs_url=None, redoc_url=None, openapi_url="/openapi.json",
+                  servers=[{"url": "https://api.kitomailer.com/v1"}], root_path_in_servers=False)
+    install_handlers(api)
+    api.include_router(router)
+    return api

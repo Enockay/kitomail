@@ -11,6 +11,7 @@ import { DomainDetailPage } from "@/features/domains/DomainDetailPage";
 import { DomainsPage } from "@/features/domains/DomainsPage";
 import { MailboxDetailPage } from "@/features/mailboxes/MailboxDetailPage";
 import { MailboxesPage } from "@/features/mailboxes/MailboxesPage";
+import { EmailApiPage } from "@/features/email-api/EmailApiPage";
 import { LandingPage } from "@/features/landing/LandingPage";
 import { PublicSetupPage } from "@/features/setup/PublicSetupPage";
 import { BillingPage } from "@/features/billing/BillingPage";
@@ -46,6 +47,7 @@ export const router = createBrowserRouter([
       { path: "mailboxes", element: <MailboxesPage /> },
       { path: "mailboxes/:id", element: <MailboxDetailPage /> },
       { path: "aliases", element: <Placeholder title="Aliases" /> },
+      { path: "email-api", element: <EmailApiPage /> },
       { path: "billing", element: <BillingPage /> },
       { path: "billing/return", element: <BillingReturnPage /> },
       { path: "team", element: <Placeholder title="Team" /> },
