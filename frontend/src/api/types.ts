@@ -2973,6 +2973,8 @@ export interface components {
             max_mailboxes: number;
             /** Storage Mb Per Mailbox */
             storage_mb_per_mailbox: number;
+            /** Api Emails Per Day */
+            api_emails_per_day: number;
         };
         /** PublicPlans */
         PublicPlans: {

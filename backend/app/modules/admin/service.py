@@ -638,7 +638,8 @@ async def public_plans(db: AsyncSession) -> s.PublicPlans:
         s.PublicPlan(code=p.code, name=p.name, price_kes_cents=p.price_kes_cents if show else None,
                      price_usd_cents=p.price_usd_cents if show else None,
                      max_domains=p.max_domains, max_mailboxes=p.max_mailboxes,
-                     storage_mb_per_mailbox=p.storage_mb_per_mailbox) for p in rows])
+                     storage_mb_per_mailbox=p.storage_mb_per_mailbox,
+                     api_emails_per_day=p.api_emails_per_day) for p in rows])
 
 
 # --- Payments, paused mailboxes, activity -----------------------------------------------------------

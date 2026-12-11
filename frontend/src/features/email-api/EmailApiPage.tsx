@@ -137,8 +137,10 @@ function QuickStart({ domain }: { domain?: string }) {
       </div>
       <p className="mt-3 text-[13.5px] text-muted">
         The answer is <code className="font-mono">202</code> with the message id. Send
-        an <code className="font-mono">Idempotency-Key</code> header to make retries safe. Full reference:{" "}
-        <a href={`${API_BASE}/openapi.json`} target="_blank" rel="noreferrer" className="font-semibold text-primary underline">OpenAPI spec</a>.
+        an <code className="font-mono">Idempotency-Key</code> header to make retries safe. Examples in Node.js, Python
+        and PHP, webhooks and every endpoint are in the{" "}
+        <a href="https://kitomailer.com/docs" target="_blank" rel="noreferrer" className="font-semibold text-primary underline">API docs</a>
+        {" "}(or the <a href={`${API_BASE}/openapi.json`} target="_blank" rel="noreferrer" className="font-semibold text-primary underline">OpenAPI spec</a>).
       </p>
     </Card>
   );

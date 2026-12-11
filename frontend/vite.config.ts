@@ -7,8 +7,13 @@ export default defineConfig({
   resolve: { alias: { "@": path.resolve(__dirname, "src") } },
   build: {
     rollupOptions: {
-      // index.html is the app (app.kitomailer.com); home.html is the landing page (kitomailer.com), pre-rendered afterwards.
-      input: { index: path.resolve(__dirname, "index.html"), home: path.resolve(__dirname, "home.html") },
+      // index.html is the app (app.kitomailer.com); home.html and docs.html are kitomailer.com and kitomailer.com/docs,
+      // pre-rendered afterwards.
+      input: {
+        index: path.resolve(__dirname, "index.html"),
+        home: path.resolve(__dirname, "home.html"),
+        docs: path.resolve(__dirname, "docs.html"),
+      },
     },
   },
   server: {

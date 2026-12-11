@@ -282,6 +282,7 @@ class PublicPlan(BaseModel):
     max_domains: int
     max_mailboxes: int
     storage_mb_per_mailbox: int
+    api_emails_per_day: int
 
 
 class PublicPlans(BaseModel):

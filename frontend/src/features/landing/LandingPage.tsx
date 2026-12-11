@@ -3,6 +3,7 @@ import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { publicApi } from "@/api/admin";
 import { formatKes, formatUsd } from "@/api/billing";
+import { API_BASE } from "@/api/emailApi";
 import { Logo } from "@/components/layout/AuthLayout";
 import { DomainHealthCard } from "@/components/marketing/ProductPreview";
 import { ButtonLink } from "@/components/ui/Button";
@@ -17,6 +18,7 @@ const NAV = [
   { href: "#how", label: "How it works" },
   { href: "#features", label: "Features" },
   { href: "#security", label: "Security" },
+  { href: "#developers", label: "Developers" },
   { href: "#plans", label: "Plans" },
   { href: "#faq", label: "FAQ" },
 ];
@@ -40,10 +42,10 @@ const STEPS = [
 
 // Shown until the server answers; the live limits and (when turned on in admin) prices come from /plans.
 const PLANS = [
-  { code: "trial", name: "Trial", note: "Try everything for a month", domains: 1, mailboxes: 3, storage: "1 GB", featured: false, cta: "Start free trial" },
-  { code: "starter", name: "Starter", note: "For a small shop or office", domains: 5, mailboxes: 5, storage: "5 GB", featured: false, cta: "Choose Starter" },
-  { code: "business", name: "Business", note: "For growing teams", domains: 10, mailboxes: 25, storage: "10 GB", featured: true, cta: "Choose Business" },
-  { code: "reseller", name: "Reseller", note: "For IT providers and agencies", domains: 100, mailboxes: 150, storage: "10 GB", featured: false, cta: "Choose Reseller" },
+  { code: "trial", name: "Trial", note: "Try everything for a month", domains: 1, mailboxes: 3, storage: "1 GB", api: 1000, featured: false, cta: "Start free trial" },
+  { code: "starter", name: "Starter", note: "For a small shop or office", domains: 5, mailboxes: 5, storage: "5 GB", api: 1000, featured: false, cta: "Choose Starter" },
+  { code: "business", name: "Business", note: "For growing teams", domains: 10, mailboxes: 25, storage: "10 GB", api: 1000, featured: true, cta: "Choose Business" },
+  { code: "reseller", name: "Reseller", note: "For IT providers and agencies", domains: 100, mailboxes: 150, storage: "10 GB", api: 1000, featured: false, cta: "Choose Reseller" },
 ];
 
 const INCLUDED = ["DNS setup and repair", "Phone setup links", "Webmail", "Spam filtering", "DKIM signing", "Daily health checks"];
@@ -80,7 +82,7 @@ function Heading({ eyebrow, title, body, center, light }: { eyebrow: string; tit
 function Nav() {
   const [open, setOpen] = useState(false);
   return (
-    <header className="sticky top-0 z-30 border-b border-white/10 bg-navy/90 backdrop-blur-md">
+    <header className="sticky top-0 z-30 border-b border-white/10 bg-[#0E1A2B]/90 backdrop-blur-md">
       <Container className="flex h-16 items-center justify-between">
         <Logo />
         <nav className="hidden items-center gap-7 lg:flex">
@@ -315,6 +317,67 @@ function Features() {
   );
 }
 
+const SNIPPET = `curl https://api.kitomailer.com/v1/emails \\
+  -H "Authorization: Bearer $KITOMAIL_API_KEY" \\
+  -H "Content-Type: application/json" \\
+  -d '{
+    "from": "Acme Orders <orders@acme.co.ke>",
+    "to": "jane@example.com",
+    "subject": "Your order #1042 is confirmed",
+    "html": "<p>Thank you, Jane!</p>"
+  }'`;
+
+const DEV_POINTS = [
+  { icon: "mail", text: "Send from your own verified domain, signed with its DKIM key" },
+  { icon: "pulse", text: "Delivered, bounced and spam reports per recipient, by API or webhook" },
+  { icon: "lock", text: "Keys locked to your server's IP addresses" },
+  { icon: "check", text: "1,000 emails a day on every plan, the free trial included" },
+] as const;
+
+function Developers() {
+  return (
+    <section id="developers" className="scroll-mt-16 bg-white py-20 md:py-28">
+      <Container className="grid items-center gap-12 lg:grid-cols-[1fr_1.1fr]">
+        <div>
+          <Heading eyebrow="Developers" title="Send email from your app, on your own domain"
+            body="Order confirmations, receipts, one-time codes and password resets, sent with one HTTPS request from the same domain your team uses. We track what happens to every email." />
+          <ul className="mt-7 flex list-none flex-col gap-3.5 p-0">
+            {DEV_POINTS.map((d) => (
+              <li key={d.text} className="flex items-start gap-3 text-[15.5px] text-text">
+                <span className="grid h-8 w-8 flex-none place-items-center rounded-lg bg-primary-soft text-primary-ink">
+                  <Icon name={d.icon} size={17} strokeWidth={2} />
+                </span>
+                <span className="pt-1">{d.text}</span>
+              </li>
+            ))}
+          </ul>
+          <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+            <ButtonLink to="/docs">Read the API docs <Icon name="arrow" size={18} strokeWidth={2.2} /></ButtonLink>
+            <ButtonLink to="/register" variant="secondary">Get an API key</ButtonLink>
+          </div>
+        </div>
+        <div className="min-w-0 overflow-hidden rounded-2xl border border-[#1E2B4A] bg-[#0B1424] shadow-[0_40px_80px_-40px_rgba(14,26,43,.7)]">
+          <div className="flex items-center gap-2 border-b border-white/10 px-4 py-3">
+            <span className="h-3 w-3 rounded-full bg-[#FF5F57]" /><span className="h-3 w-3 rounded-full bg-[#FEBC2E]" /><span className="h-3 w-3 rounded-full bg-[#28C840]" />
+            <span className="ml-3 text-[12.5px] font-semibold text-navy-muted">POST /v1/emails</span>
+          </div>
+          <pre className="m-0 overflow-x-auto p-5 text-[13px] leading-[1.7] text-[#DCE3F5]"><code className="font-mono">{SNIPPET}</code></pre>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-white/10 px-5 py-3.5 font-mono text-[12.5px]">
+            <span className="rounded-md bg-[#14532D] px-2 py-0.5 font-bold text-[#86EFAC]">202 Accepted</span>
+            <span className="text-navy-text">{'{ "id": "0193b2a4-…", "status": "queued" }'}</span>
+          </div>
+          <div className="flex flex-wrap gap-2 border-t border-white/10 px-5 py-3.5">
+            {["cURL", "Node.js", "Python", "PHP"].map((l) => (
+              <span key={l} className="rounded-full bg-white/[.07] px-2.5 py-1 text-[12px] font-semibold text-navy-text">{l}</span>
+            ))}
+            <span className="ml-auto text-[12px] font-semibold text-navy-muted">Examples in the docs</span>
+          </div>
+        </div>
+      </Container>
+    </section>
+  );
+}
+
 function usePlans() {
   const live = useQuery({ queryKey: ["public-plans"], queryFn: publicApi.plans, staleTime: 5 * 60_000, retry: false }).data;
   return PLANS.flatMap((p) => {
@@ -325,6 +388,7 @@ function usePlans() {
       domains: l?.max_domains ?? p.domains,
       mailboxes: l?.max_mailboxes ?? p.mailboxes,
       storage: l ? `${Math.round(l.storage_mb_per_mailbox / 1024)} GB` : p.storage,
+      api: l?.api_emails_per_day ?? p.api,
       price: l?.price_kes_cents ?? null,
       usd: l?.price_usd_cents ?? null,
     }];
@@ -360,7 +424,8 @@ function Plans() {
               )}
               <div className={`mt-6 border-t pt-6 ${p.featured ? "border-border" : "border-white/10"}`}>
                 <ul className={`flex list-none flex-col gap-3 p-0 text-[14.5px] ${p.featured ? "text-text" : "text-white"}`}>
-                  {[`${p.domains} ${p.domains === 1 ? "domain" : "domains"}`, `${p.mailboxes} mailboxes`, `${p.storage} per mailbox`].map((l) => (
+                  {[`${p.domains} ${p.domains === 1 ? "domain" : "domains"}`, `${p.mailboxes} mailboxes`, `${p.storage} per mailbox`,
+                    ...(p.api > 0 ? [`${p.api.toLocaleString("en-US")} API emails a day`] : [])].map((l) => (
                     <li key={l} className="flex items-center gap-2.5">
                       <Icon name="check" size={16} strokeWidth={2.4} className={p.featured ? "text-primary" : "text-[#5EEAD4]"} /> {l}
                     </li>
@@ -449,12 +514,13 @@ function FinalCta() {
 
 function Footer() {
   const cols: { title: string; links: { label: string; href?: string; to?: string; ext?: boolean }[] }[] = [
-    { title: "Product", links: NAV.slice(0, 4).map((n) => ({ label: n.label, href: n.href })) },
+    { title: "Product", links: NAV.filter((n) => n.href !== "#developers").slice(0, 4).map((n) => ({ label: n.label, href: n.href })) },
+    { title: "Developers", links: [{ label: "Email API docs", to: "/docs" }, { label: "Quick start", to: "/docs#quick-start" }, { label: "Webhooks", to: "/docs#webhooks" }, { label: "OpenAPI spec", href: `${API_BASE}/openapi.json`, ext: true }] },
     { title: "Get started", links: [{ label: "Start free trial", to: "/register" }, { label: "Sign in", to: "/login" }, { label: "Open webmail", href: WEBMAIL_URL, ext: true }] },
   ];
   return (
     <footer className="bg-navy">
-      <Container className="grid gap-10 py-14 md:grid-cols-[1.6fr_1fr_1fr]">
+      <Container className="grid gap-10 py-14 sm:grid-cols-3 md:grid-cols-[1.6fr_1fr_1fr_1fr] [&>:first-child]:sm:col-span-3 [&>:first-child]:md:col-span-1">
         <div>
           <Logo />
           <p className="mt-4 max-w-[340px] text-[14.5px] leading-relaxed text-navy-text">
@@ -499,6 +565,7 @@ export function LandingPage() {
         <AddressPlayground />
         <Security />
         <Comparison />
+        <Developers />
         <Plans />
         <Faq />
         <FinalCta />
