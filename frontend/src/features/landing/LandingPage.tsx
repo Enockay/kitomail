@@ -1,5 +1,8 @@
+import { useQuery } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
+import { publicApi } from "@/api/admin";
+import { formatKes } from "@/api/billing";
 import { Logo } from "@/components/layout/AuthLayout";
 import { DomainHealthCard } from "@/components/marketing/ProductPreview";
 import { ButtonLink } from "@/components/ui/Button";
@@ -35,11 +38,12 @@ const STEPS = [
   { title: "Invite your team", body: "Create mailboxes and send each person a setup link. Their phone is reading mail in about a minute." },
 ];
 
+// Shown until the server answers; the live limits and (when turned on in admin) prices come from /plans.
 const PLANS = [
-  { name: "Trial", note: "Try everything for 7 days", domains: 1, mailboxes: 3, storage: "1 GB", featured: false, cta: "Start free trial" },
-  { name: "Starter", note: "For a small shop or office", domains: 1, mailboxes: 5, storage: "5 GB", featured: false, cta: "Choose Starter" },
-  { name: "Business", note: "For growing teams", domains: 5, mailboxes: 25, storage: "10 GB", featured: true, cta: "Choose Business" },
-  { name: "Reseller", note: "For IT providers and agencies", domains: 25, mailboxes: 150, storage: "10 GB", featured: false, cta: "Choose Reseller" },
+  { code: "trial", name: "Trial", note: "Try everything for 7 days", domains: 1, mailboxes: 3, storage: "1 GB", featured: false, cta: "Start free trial" },
+  { code: "starter", name: "Starter", note: "For a small shop or office", domains: 1, mailboxes: 5, storage: "5 GB", featured: false, cta: "Choose Starter" },
+  { code: "business", name: "Business", note: "For growing teams", domains: 5, mailboxes: 25, storage: "10 GB", featured: true, cta: "Choose Business" },
+  { code: "reseller", name: "Reseller", note: "For IT providers and agencies", domains: 25, mailboxes: 150, storage: "10 GB", featured: false, cta: "Choose Reseller" },
 ];
 
 const INCLUDED = ["DNS setup and repair", "Phone setup links", "Webmail", "Spam filtering", "DKIM signing", "Daily health checks"];
@@ -309,7 +313,23 @@ function Features() {
   );
 }
 
+function usePlans() {
+  const live = useQuery({ queryKey: ["public-plans"], queryFn: publicApi.plans, staleTime: 5 * 60_000, retry: false }).data;
+  return PLANS.flatMap((p) => {
+    const l = live?.plans.find((x) => x.code === p.code);
+    if (live && !l) return [];   // no longer sold
+    return [{
+      ...p,
+      domains: l?.max_domains ?? p.domains,
+      mailboxes: l?.max_mailboxes ?? p.mailboxes,
+      storage: l ? `${Math.round(l.storage_mb_per_mailbox / 1024)} GB` : p.storage,
+      price: l?.price_kes_cents ?? null,
+    }];
+  });
+}
+
 function Plans() {
+  const plans = usePlans();
   return (
     <section id="plans" className="relative scroll-mt-16 overflow-hidden bg-gradient-to-b from-navy to-[#16245A] py-20 md:py-28">
       <div aria-hidden className="pointer-events-none absolute left-1/2 top-1/3 h-[420px] w-[900px] -translate-x-1/2 rounded-full bg-primary/30 blur-[120px]" />
@@ -317,13 +337,21 @@ function Plans() {
         <Heading light center eyebrow="Plans" title="Start free, grow when you need to"
           body="Pay for 1, 3 or 12 months at a time. Nothing renews without you." />
         <div className="relative mt-14 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-          {PLANS.map((p) => (
+          {plans.map((p) => (
             <div key={p.name} className={`relative flex flex-col rounded-2xl border p-7 ${p.featured ? "border-white bg-white shadow-[0_40px_80px_-30px_rgba(53,86,232,.9)]" : "border-white/10 bg-white/[.05] text-white backdrop-blur"}`}>
               <div className="flex items-center justify-between">
                 <div className={`text-[20px] font-extrabold ${p.featured ? "text-text" : "text-white"}`}>{p.name}</div>
                 {p.featured && <span className="rounded-full bg-primary-soft px-2.5 py-1 text-[11.5px] font-bold text-primary-ink">Most popular</span>}
               </div>
               <div className={`mt-1 text-[14px] ${p.featured ? "text-muted" : "text-navy-text"}`}>{p.note}</div>
+              {p.price !== null && (
+                <div className={`mt-5 flex items-baseline gap-1.5 ${p.featured ? "text-text" : "text-white"}`}>
+                  {p.code === "trial" ? <span className="text-[30px] font-extrabold tracking-[-0.03em]">Free</span> : <>
+                    <span className="text-[30px] font-extrabold tracking-[-0.03em]">{formatKes(p.price)}</span>
+                    <span className={`text-[14px] ${p.featured ? "text-muted" : "text-navy-text"}`}>/ month</span>
+                  </>}
+                </div>
+              )}
               <div className={`mt-6 border-t pt-6 ${p.featured ? "border-border" : "border-white/10"}`}>
                 <ul className={`flex list-none flex-col gap-3 p-0 text-[14.5px] ${p.featured ? "text-text" : "text-white"}`}>
                   {[`${p.domains} ${p.domains === 1 ? "domain" : "domains"}`, `${p.mailboxes} mailboxes`, `${p.storage} per mailbox`].map((l) => (

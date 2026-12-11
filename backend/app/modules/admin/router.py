@@ -1,0 +1,107 @@
+"""Platform admin API under /admin. Every route needs a platform admin (see core.deps.platform_admin)."""
+
+import uuid
+from dataclasses import replace
+
+from fastapi import APIRouter, Query, Request, Response
+
+from app.core.deps import DB, PlatformAdmin
+
+from . import schemas as s
+from . import service
+
+router = APIRouter(prefix="/admin", tags=["admin"])
+public_router = APIRouter(tags=["plans"])
+
+
+def _on(ctx: PlatformAdmin, request: Request, account_id: uuid.UUID):
+    return replace(ctx.actor(request), account_id=account_id)
+
+
+@router.get("/overview", response_model=s.AdminOverview)
+async def overview(ctx: PlatformAdmin, db: DB) -> s.AdminOverview:
+    return await service.overview(db)
+
+
+@router.get("/accounts", response_model=s.AdminAccountList)
+async def accounts(ctx: PlatformAdmin, db: DB, q: str | None = Query(None, max_length=120),
+                   status: str | None = Query(None, max_length=16),
+                   limit: int = Query(50, ge=1, le=200), offset: int = Query(0, ge=0)) -> s.AdminAccountList:
+    return await service.list_accounts(db, q, status, limit, offset)
+
+
+@router.get("/accounts/{account_id}", response_model=s.AdminAccountDetail)
+async def account(account_id: uuid.UUID, ctx: PlatformAdmin, db: DB) -> s.AdminAccountDetail:
+    return await service.account_detail(db, account_id)
+
+
+@router.post("/accounts/{account_id}/add-time", response_model=s.AdminAccountDetail)
+async def add_time(account_id: uuid.UUID, body: s.AddTimeIn, request: Request, ctx: PlatformAdmin,
+                   db: DB) -> s.AdminAccountDetail:
+    return await service.add_time(db, account_id, body, _on(ctx, request, account_id))
+
+
+@router.post("/accounts/{account_id}/plan", response_model=s.AdminAccountDetail)
+async def change_plan(account_id: uuid.UUID, body: s.ChangePlanIn, request: Request, ctx: PlatformAdmin,
+                      db: DB) -> s.AdminAccountDetail:
+    return await service.change_plan(db, account_id, body.plan_code, _on(ctx, request, account_id))
+
+
+@router.post("/accounts/{account_id}/suspend", response_model=s.AdminAccountDetail)
+async def suspend(account_id: uuid.UUID, body: s.SuspendIn, request: Request, ctx: PlatformAdmin,
+                  db: DB) -> s.AdminAccountDetail:
+    return await service.suspend(db, account_id, body.reason, _on(ctx, request, account_id))
+
+
+@router.post("/accounts/{account_id}/restore", response_model=s.AdminAccountDetail)
+async def restore(account_id: uuid.UUID, request: Request, ctx: PlatformAdmin, db: DB) -> s.AdminAccountDetail:
+    return await service.restore(db, account_id, _on(ctx, request, account_id))
+
+
+@router.get("/plans", response_model=s.PlansOut)
+async def plans(ctx: PlatformAdmin, db: DB) -> s.PlansOut:
+    return await service.plans(db)
+
+
+@router.patch("/plans/{code}", response_model=s.PlansOut)
+async def update_plan(code: str, body: s.PlanPatch, request: Request, ctx: PlatformAdmin, db: DB) -> s.PlansOut:
+    return await service.update_plan(db, code, body, ctx.actor(request))
+
+
+@router.put("/settings/show-prices", response_model=s.PlansOut)
+async def show_prices(body: s.ShowPricesIn, request: Request, ctx: PlatformAdmin, db: DB) -> s.PlansOut:
+    return await service.set_show_prices(db, body.show_prices, ctx.actor(request))
+
+
+@router.get("/payments", response_model=list[s.AdminPayment])
+async def payments(ctx: PlatformAdmin, db: DB, status: str | None = Query(None, max_length=16),
+                   limit: int = Query(100, ge=1, le=500)) -> list[s.AdminPayment]:
+    return await service.payments(db, status, limit)
+
+
+@router.post("/payments/{reference}/check", status_code=202)
+async def recheck(reference: str, request: Request, ctx: PlatformAdmin, db: DB) -> Response:
+    await service.recheck_payment(db, reference, ctx.actor(request))
+    return Response(status_code=202)
+
+
+@router.get("/sending/paused", response_model=list[s.PausedMailbox])
+async def paused(ctx: PlatformAdmin, db: DB) -> list[s.PausedMailbox]:
+    return await service.paused_mailboxes(db)
+
+
+@router.post("/sending/{mailbox_id}/resume", status_code=204)
+async def resume(mailbox_id: uuid.UUID, request: Request, ctx: PlatformAdmin, db: DB) -> Response:
+    await service.resume_mailbox(db, mailbox_id, ctx.actor(request))
+    return Response(status_code=204)
+
+
+@router.get("/activity", response_model=list[s.AdminActivity])
+async def activity(ctx: PlatformAdmin, db: DB, limit: int = Query(100, ge=1, le=500)) -> list[s.AdminActivity]:
+    return await service.activity(db, limit)
+
+
+@public_router.get("/plans", response_model=s.PublicPlans)
+async def public_plans(db: DB) -> s.PublicPlans:
+    """Plans for the website. Prices are null until an admin chooses to show them."""
+    return await service.public_plans(db)

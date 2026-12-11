@@ -69,6 +69,10 @@ def create_app() -> FastAPI:
     app.include_router(audit_router, prefix="/api/v1")
     from app.modules.billing.router import router as billing_router
     app.include_router(billing_router, prefix="/api/v1")
+    from app.modules.admin.router import public_router as plans_router
+    from app.modules.admin.router import router as admin_router
+    app.include_router(admin_router, prefix="/api/v1")
+    app.include_router(plans_router, prefix="/api/v1")
 
     return app
 

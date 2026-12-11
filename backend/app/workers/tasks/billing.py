@@ -14,6 +14,7 @@ from app.config import settings
 from app.core.logging import log
 from app.db.session import SyncSessionLocal
 from app.modules.accounts.models import Account
+from app.modules.admin.rules import granted_status
 from app.modules.auth.models import User
 from app.modules.billing import events
 from app.modules.billing.models import Payment, Plan, Subscription
@@ -55,7 +56,8 @@ def confirm_payment(payload: dict) -> None:
         start, end = next_period(now, current_end, p.months)
         s.add(Subscription(account_id=account.id, plan_id=p.plan_id, status="active", period_start=start,
                            period_end=end, provider="paystack", provider_sub_ref=reference))
-        account.plan_id, account.status = p.plan_id, "active"
+        # Paying reactivates a lapsed account, but a suspension stays until an admin lifts it.
+        account.plan_id, account.status = p.plan_id, granted_status(account.status)
         p.status, p.channel, p.paid_at, p.period_end, p.error = "success", v.channel, now, end, None
         publish_sync(s, events.PAYMENT_SUCCEEDED, "payment", p.id, {"reference": reference})
     log.info("billing.paid", reference=reference, account_id=str(p.account_id), until=end.isoformat())

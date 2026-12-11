@@ -24,6 +24,23 @@ def disable_rls(op, table: str) -> None:
     op.execute(f"ALTER TABLE {table} DISABLE ROW LEVEL SECURITY")
 
 
+# A second, permissive policy: platform admins see every tenant. Only core.deps.platform_admin sets
+# app.platform_admin, after checking the user is one, and only for that one transaction.
+ADMIN_POLICY = "platform_admin"
+
+
+def enable_admin_policy(op, table: str) -> None:
+    op.execute(
+        f"CREATE POLICY {ADMIN_POLICY} ON {table} "
+        "USING (current_setting('app.platform_admin', true) = 'on') "
+        "WITH CHECK (current_setting('app.platform_admin', true) = 'on')"
+    )
+
+
+def disable_admin_policy(op, table: str) -> None:
+    op.execute(f"DROP POLICY IF EXISTS {ADMIN_POLICY} ON {table}")
+
+
 # Tables with account_id that get the tenant_isolation policy in migrations.
 TENANT_TABLES = ["subscriptions", "dns_connections", "domains", "dns_records", "dns_change_plans", "dns_checks",
                  "mailboxes", "device_setup_links", "device_enrollments", "payments"]

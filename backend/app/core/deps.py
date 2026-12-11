@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from typing import Annotated, Any
 
 from fastapi import Depends, Header, Request
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import EmailNotVerified, Forbidden, Unauthorized
@@ -83,3 +83,27 @@ async def require_platform_admin(user: CurrentUser) -> User:
     if not user.is_platform_admin:
         raise Forbidden("Platform admins only.")
     return user
+
+
+@dataclass(frozen=True)
+class AdminContext:
+    user: User
+
+    def actor(self, request: Request) -> Actor:
+        return Actor(type="user", id=self.user.id, account_id=None,
+                     ip=request.client.host if request.client else None,
+                     user_agent=request.headers.get("user-agent"))
+
+
+async def platform_admin(db: DB, user: CurrentUser) -> AdminContext:
+    """A verified platform admin. Turns on the platform_admin RLS policy for this transaction only,
+    so admin queries see every account; no other request ever sets it."""
+    if not user.is_platform_admin:
+        raise Forbidden("Platform admins only.")
+    if user.email_verified_at is None:
+        raise EmailNotVerified("Confirm your email address first.")
+    await db.execute(text("select set_config('app.platform_admin', 'on', true)"))
+    return AdminContext(user=user)
+
+
+PlatformAdmin = Annotated[AdminContext, Depends(platform_admin)]

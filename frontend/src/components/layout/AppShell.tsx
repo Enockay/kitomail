@@ -39,6 +39,13 @@ function Logo({ small }: { small?: boolean }) {
 function PastDueBanner() {
   const u = useUsage().data;
   const { pathname } = useLocation();
+  if (u?.account_status === "suspended") {
+    return (
+      <div className="rounded-[14px] border border-danger-border bg-danger-soft px-5 py-3 text-[14.5px] text-danger">
+        <b>Your account is suspended.</b> Mailboxes still receive mail but cannot send. Contact KitoMail support to sort it out.
+      </div>
+    );
+  }
   if (u?.account_status !== "past_due" || pathname.startsWith("/billing")) return null;
   return (
     <div className="flex flex-wrap items-center justify-between gap-2 rounded-[14px] border border-danger-border bg-danger-soft px-5 py-3 text-[14.5px] text-danger">
@@ -103,6 +110,15 @@ export function AppShell() {
           {n.label}
         </NavLink>
       ))}
+      {me?.is_platform_admin && (
+        <>
+          <div className="px-3 pb-1.5 pt-5 text-[12.5px] font-semibold text-navy-muted">KitoMail staff</div>
+          <NavLink to="/admin" onClick={() => setMenuOpen(false)}
+            className="flex items-center gap-3 rounded-[10px] px-3 py-2.5 text-[15px] font-semibold text-[#FCD34D] no-underline hover:bg-white/[.07]">
+            <Icon name="shield" /> Admin
+          </NavLink>
+        </>
+      )}
     </nav>
   );
 

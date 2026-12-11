@@ -15,6 +15,11 @@ import { LandingPage } from "@/features/landing/LandingPage";
 import { PublicSetupPage } from "@/features/setup/PublicSetupPage";
 import { BillingPage } from "@/features/billing/BillingPage";
 import { BillingReturnPage } from "@/features/billing/BillingReturnPage";
+import { AdminCustomerPage } from "@/features/admin/AdminCustomerPage";
+import { AdminLayout, RequireAdmin } from "@/features/admin/AdminLayout";
+import {
+  AdminActivityPage, AdminCustomersPage, AdminOverviewPage, AdminPaymentsPage, AdminPlansPage, AdminSendingPage,
+} from "@/features/admin/AdminPages";
 import { RequireAuth, RequireRole } from "@/routes/guards";
 
 function Placeholder({ title }: { title: string }) {
@@ -45,6 +50,19 @@ export const router = createBrowserRouter([
       { path: "billing/return", element: <BillingReturnPage /> },
       { path: "team", element: <Placeholder title="Team" /> },
       { path: "settings", element: <Placeholder title="Settings" /> },
+    ],
+  },
+  {
+    path: "/admin",
+    element: <RequireAuth><RequireAdmin><AdminLayout /></RequireAdmin></RequireAuth>,
+    children: [
+      { index: true, element: <AdminOverviewPage /> },
+      { path: "customers", element: <AdminCustomersPage /> },
+      { path: "customers/:id", element: <AdminCustomerPage /> },
+      { path: "plans", element: <AdminPlansPage /> },
+      { path: "payments", element: <AdminPaymentsPage /> },
+      { path: "sending", element: <AdminSendingPage /> },
+      { path: "activity", element: <AdminActivityPage /> },
     ],
   },
   { path: "/welcome", element: <LandingPage /> },
