@@ -8,6 +8,7 @@ class BillingPlanOut(BaseModel):
     code: str
     name: str
     price_kes_cents: int
+    price_usd_cents: int
     max_domains: int
     max_mailboxes: int
     max_aliases: int

@@ -17,4 +17,8 @@ export function formatKes(cents: number, currency = "KES"): string {
   return `${currency} ${(cents / 100).toLocaleString("en-KE", { maximumFractionDigits: cents % 100 ? 2 : 0 })}`;
 }
 
+export function formatUsd(cents: number): string {
+  return `$${(cents / 100).toLocaleString("en-US", { maximumFractionDigits: cents % 100 ? 2 : 0 })}`;
+}
+
 export const CHANNEL_LABEL: Record<string, string> = { card: "Card", mobile_money: "M-Pesa / Airtel Money" };

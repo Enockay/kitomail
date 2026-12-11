@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { publicApi } from "@/api/admin";
-import { formatKes } from "@/api/billing";
+import { formatKes, formatUsd } from "@/api/billing";
 import { Logo } from "@/components/layout/AuthLayout";
 import { DomainHealthCard } from "@/components/marketing/ProductPreview";
 import { ButtonLink } from "@/components/ui/Button";
@@ -40,10 +40,10 @@ const STEPS = [
 
 // Shown until the server answers; the live limits and (when turned on in admin) prices come from /plans.
 const PLANS = [
-  { code: "trial", name: "Trial", note: "Try everything for 7 days", domains: 1, mailboxes: 3, storage: "1 GB", featured: false, cta: "Start free trial" },
-  { code: "starter", name: "Starter", note: "For a small shop or office", domains: 1, mailboxes: 5, storage: "5 GB", featured: false, cta: "Choose Starter" },
-  { code: "business", name: "Business", note: "For growing teams", domains: 5, mailboxes: 25, storage: "10 GB", featured: true, cta: "Choose Business" },
-  { code: "reseller", name: "Reseller", note: "For IT providers and agencies", domains: 25, mailboxes: 150, storage: "10 GB", featured: false, cta: "Choose Reseller" },
+  { code: "trial", name: "Trial", note: "Try everything for a month", domains: 1, mailboxes: 3, storage: "1 GB", featured: false, cta: "Start free trial" },
+  { code: "starter", name: "Starter", note: "For a small shop or office", domains: 5, mailboxes: 5, storage: "5 GB", featured: false, cta: "Choose Starter" },
+  { code: "business", name: "Business", note: "For growing teams", domains: 10, mailboxes: 25, storage: "10 GB", featured: true, cta: "Choose Business" },
+  { code: "reseller", name: "Reseller", note: "For IT providers and agencies", domains: 100, mailboxes: 150, storage: "10 GB", featured: false, cta: "Choose Reseller" },
 ];
 
 const INCLUDED = ["DNS setup and repair", "Phone setup links", "Webmail", "Spam filtering", "DKIM signing", "Daily health checks"];
@@ -139,7 +139,7 @@ function Hero() {
             See how it works
           </a>
         </div>
-        <p className="mt-5 text-[13.5px] text-navy-muted">7 days free · No card needed · Set up in minutes</p>
+        <p className="mt-5 text-[13.5px] text-navy-muted">1 month free · No card needed · Set up in minutes</p>
 
         <div className="relative mx-auto mt-14 max-w-[1080px] sm:mt-16">
           <AppWindow />
@@ -324,6 +324,7 @@ function usePlans() {
       mailboxes: l?.max_mailboxes ?? p.mailboxes,
       storage: l ? `${Math.round(l.storage_mb_per_mailbox / 1024)} GB` : p.storage,
       price: l?.price_kes_cents ?? null,
+      usd: l?.price_usd_cents ?? null,
     }];
   });
 }
@@ -347,10 +348,13 @@ function Plans() {
               {p.price !== null && (
                 <div className={`mt-5 flex items-baseline gap-1.5 ${p.featured ? "text-text" : "text-white"}`}>
                   {p.code === "trial" ? <span className="text-[30px] font-extrabold tracking-[-0.03em]">Free</span> : <>
-                    <span className="text-[30px] font-extrabold tracking-[-0.03em]">{formatKes(p.price)}</span>
+                    <span className="text-[30px] font-extrabold tracking-[-0.03em]">{p.usd ? formatUsd(p.usd) : formatKes(p.price)}</span>
                     <span className={`text-[14px] ${p.featured ? "text-muted" : "text-navy-text"}`}>/ month</span>
                   </>}
                 </div>
+              )}
+              {p.price !== null && (p.code === "trial" || !!p.usd) && (
+                <div className={`text-[13px] ${p.featured ? "text-muted" : "text-navy-text"}`}>{p.code === "trial" ? "For your first month, no card needed" : `About ${formatKes(p.price)}, by M-Pesa, Airtel Money or card`}</div>
               )}
               <div className={`mt-6 border-t pt-6 ${p.featured ? "border-border" : "border-white/10"}`}>
                 <ul className={`flex list-none flex-col gap-3 p-0 text-[14.5px] ${p.featured ? "text-text" : "text-white"}`}>
@@ -426,7 +430,7 @@ function FinalCta() {
           <h2 className="relative mx-auto max-w-[720px] text-[32px] font-extrabold leading-[1.1] tracking-[-0.035em] text-white sm:text-[46px]">
             Give your business the email address it deserves.
           </h2>
-          <p className="relative mx-auto mt-5 max-w-[520px] text-[17px] text-white/80">Try KitoMail free for 7 days. No card, no IT person, no long setup.</p>
+          <p className="relative mx-auto mt-5 max-w-[520px] text-[17px] text-white/80">Try KitoMail free for a month. No card, no IT person, no long setup.</p>
           <div className="relative mt-9 flex flex-col justify-center gap-3 sm:flex-row">
             <Link to="/register" className="inline-flex min-h-[52px] items-center justify-center gap-2 rounded-[10px] bg-white px-7 text-[15.5px] font-bold text-text no-underline hover:bg-white/90">
               Start your free trial <Icon name="arrow" size={18} strokeWidth={2.2} />

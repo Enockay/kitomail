@@ -140,7 +140,7 @@ export function AdminCustomersPage() {
 function PlanRow({ plan }: { plan: AdminPlan }) {
   const qc = useQueryClient();
   const init = () => ({
-    name: plan.name, price: String(plan.price_kes_cents / 100), domains: String(plan.max_domains),
+    name: plan.name, price: String(plan.price_kes_cents / 100), usd: String(plan.price_usd_cents / 100), domains: String(plan.max_domains),
     mailboxes: String(plan.max_mailboxes), storage: String(plan.storage_mb_per_mailbox / 1024),
     daily: String(plan.outbound_per_day_per_mailbox),
   });
@@ -176,9 +176,10 @@ function PlanRow({ plan }: { plan: AdminPlan }) {
           {plan.is_active ? "Stop selling" : "Sell again"}
         </Button>
       )}>
-      <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
+      <div className="grid gap-3 sm:grid-cols-4 xl:grid-cols-7">
         {input("name", "Name")}
-        {input("price", "Price a month", { suffix: "KES", disabled: isTrial })}
+        {input("usd", "Price a month", { suffix: "USD", disabled: isTrial })}
+        {input("price", "Charged in", { suffix: "KES", disabled: isTrial })}
         {input("domains", "Domains")}
         {input("mailboxes", "Mailboxes")}
         {input("storage", "Storage each", { suffix: "GB" })}
@@ -186,7 +187,7 @@ function PlanRow({ plan }: { plan: AdminPlan }) {
       </div>
       <div className="mt-4 flex flex-wrap items-center gap-3">
         <Button disabled={!dirty} loading={save.isPending} onClick={() => save.mutate({
-          name: f.name.trim(), price_kes: isTrial ? undefined : Number(f.price), max_domains: Number(f.domains),
+          name: f.name.trim(), price_kes: isTrial ? undefined : Number(f.price), price_usd: isTrial ? undefined : Number(f.usd), max_domains: Number(f.domains),
           max_mailboxes: Number(f.mailboxes), storage_mb_per_mailbox: Math.round(Number(f.storage) * 1024),
           outbound_per_day_per_mailbox: Number(f.daily),
         })}>Save {plan.name}</Button>
@@ -194,7 +195,7 @@ function PlanRow({ plan }: { plan: AdminPlan }) {
         {save.isError && <span className="text-[14px] text-danger">{errorMessage(save.error)}</span>}
         {save.isSuccess && !dirty && <span className="text-[14px] text-ok">Saved</span>}
       </div>
-      <p className="mt-3 text-[13px] text-muted">New limits apply to every customer on this plan straight away. A new price applies to the next payment.</p>
+      <p className="mt-3 text-[13px] text-muted">The USD price is what the website shows. Paystack charges the KES amount, because M-Pesa and Airtel Money only take shillings. New limits apply to every customer on this plan straight away; a new price applies from the next payment.</p>
     </Card>
   );
 }
@@ -208,7 +209,7 @@ export function AdminPlansPage() {
   });
   return (
     <>
-      <PageHeader title="Plans and prices" subtitle="Prices are per month, in Kenyan shillings" />
+      <PageHeader title="Plans and prices" subtitle="Prices are per month" />
       {data && (
         <Card>
           <div className="flex flex-wrap items-center justify-between gap-3">

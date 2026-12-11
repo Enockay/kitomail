@@ -1,7 +1,7 @@
 """Billing service. Phase 1 covers trials and limit checks; payments come in phase 3."""
 
 import uuid
-from datetime import datetime, timedelta
+from datetime import datetime
 from typing import TYPE_CHECKING
 
 from sqlalchemy import func, select
@@ -11,6 +11,7 @@ from app.core.errors import AppError, NotFound
 from app.core.time import utcnow
 
 from .models import Payment, Plan, Subscription
+from .periods import add_months
 
 if TYPE_CHECKING:
     from app.modules.audit.service import Actor
@@ -18,7 +19,7 @@ if TYPE_CHECKING:
     from .schemas import BillingOut, PaymentOut
 
 TRIAL_PLAN_CODE = "trial"
-TRIAL_DAYS = 7
+TRIAL_MONTHS = 1
 
 
 async def get_plan_by_code(session: AsyncSession, code: str) -> Plan:
@@ -33,7 +34,7 @@ async def start_trial(session: AsyncSession, account_id: uuid.UUID) -> Plan:
     plan = await get_plan_by_code(session, TRIAL_PLAN_CODE)
     now = utcnow()
     session.add(Subscription(account_id=account_id, plan_id=plan.id, status="trialing",
-                             period_start=now, period_end=now + timedelta(days=TRIAL_DAYS),
+                             period_start=now, period_end=add_months(now, TRIAL_MONTHS),
                              provider="manual"))
     return plan
 

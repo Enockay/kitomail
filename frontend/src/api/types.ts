@@ -1275,6 +1275,8 @@ export interface components {
             name: string;
             /** Price Kes Cents */
             price_kes_cents: number;
+            /** Price Usd Cents */
+            price_usd_cents: number;
             /** Max Domains */
             max_domains: number;
             /** Max Mailboxes */
@@ -1365,6 +1367,8 @@ export interface components {
             name: string;
             /** Price Kes Cents */
             price_kes_cents: number;
+            /** Price Usd Cents */
+            price_usd_cents: number;
             /** Max Domains */
             max_domains: number;
             /** Max Mailboxes */
@@ -1871,6 +1875,8 @@ export interface components {
             name?: string | null;
             /** Price Kes */
             price_kes?: number | null;
+            /** Price Usd */
+            price_usd?: number | null;
             /** Max Domains */
             max_domains?: number | null;
             /** Max Mailboxes */
@@ -1897,6 +1903,8 @@ export interface components {
             name: string;
             /** Price Kes Cents */
             price_kes_cents: number | null;
+            /** Price Usd Cents */
+            price_usd_cents: number | null;
             /** Max Domains */
             max_domains: number;
             /** Max Mailboxes */

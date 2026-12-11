@@ -126,6 +126,7 @@ class AdminPlan(BaseModel):
     code: str
     name: str
     price_kes_cents: int
+    price_usd_cents: int
     max_domains: int
     max_mailboxes: int
     max_aliases: int
@@ -144,6 +145,7 @@ class PlansOut(BaseModel):
 class PlanPatch(BaseModel):
     name: str | None = Field(None, min_length=2, max_length=64)
     price_kes: float | None = Field(None, ge=0, le=10_000_000)
+    price_usd: float | None = Field(None, ge=0, le=100_000)
     max_domains: int | None = Field(None, ge=1, le=10_000)
     max_mailboxes: int | None = Field(None, ge=1, le=100_000)
     storage_mb_per_mailbox: int | None = Field(None, ge=100, le=1_000_000)
@@ -178,6 +180,7 @@ class PublicPlan(BaseModel):
     code: str
     name: str
     price_kes_cents: int | None   # None while prices are hidden
+    price_usd_cents: int | None
     max_domains: int
     max_mailboxes: int
     storage_mb_per_mailbox: int

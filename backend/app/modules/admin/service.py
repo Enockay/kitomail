@@ -238,8 +238,9 @@ async def plans(db: AsyncSession) -> s.PlansOut:
         select(Account.plan_id, func.count()).group_by(Account.plan_id))).all()}
     rows = (await db.scalars(select(Plan).order_by(Plan.sort_order))).all()
     return s.PlansOut(show_prices=await _show_prices(db), plans=[
-        s.AdminPlan(id=p.id, code=p.code, name=p.name, price_kes_cents=p.price_kes_cents, max_domains=p.max_domains,
-                    max_mailboxes=p.max_mailboxes, max_aliases=p.max_aliases,
+        s.AdminPlan(id=p.id, code=p.code, name=p.name, price_kes_cents=p.price_kes_cents,
+                    price_usd_cents=p.price_usd_cents,
+                    max_domains=p.max_domains, max_mailboxes=p.max_mailboxes, max_aliases=p.max_aliases,
                     storage_mb_per_mailbox=p.storage_mb_per_mailbox,
                     outbound_per_day_per_mailbox=p.outbound_per_day_per_mailbox, is_active=p.is_active,
                     sort_order=p.sort_order, accounts=counts.get(p.id, 0)) for p in rows])
@@ -253,6 +254,10 @@ async def update_plan(db: AsyncSession, code: str, patch: s.PlanPatch, actor: Ac
         if plan.code == "trial" and data["price_kes"]:
             raise AppError("The trial is free and cannot have a price.", {"field": "price_kes"})
         data["price_kes_cents"] = round(data.pop("price_kes") * 100)
+    if "price_usd" in data:
+        if plan.code == "trial" and data["price_usd"]:
+            raise AppError("The trial is free and cannot have a price.", {"field": "price_usd"})
+        data["price_usd_cents"] = round(data.pop("price_usd") * 100)
     for field, value in data.items():
         if value is not None and getattr(plan, field) != value:
             changes[field] = [getattr(plan, field), value]
@@ -280,6 +285,7 @@ async def public_plans(db: AsyncSession) -> s.PublicPlans:
     rows = (await db.scalars(select(Plan).where(Plan.is_active.is_(True)).order_by(Plan.sort_order))).all()
     return s.PublicPlans(show_prices=show, plans=[
         s.PublicPlan(code=p.code, name=p.name, price_kes_cents=p.price_kes_cents if show else None,
+                     price_usd_cents=p.price_usd_cents if show else None,
                      max_domains=p.max_domains, max_mailboxes=p.max_mailboxes,
                      storage_mb_per_mailbox=p.storage_mb_per_mailbox) for p in rows])
 

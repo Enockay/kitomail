@@ -31,7 +31,7 @@ export function RegisterPage() {
   const reg = useMutation({ mutationFn: authApi.register, onSuccess: signIn });
 
   return (
-    <AuthLayout title="Create your account" subtitle="7 day free trial. No card needed."
+    <AuthLayout title="Create your account" subtitle="1 month free trial. No card needed."
       footer={<>Already have an account? <Link className="font-bold text-primary no-underline" to="/login">Sign in</Link></>}>
       <form className="flex flex-col gap-[18px]" noValidate
         onSubmit={handleSubmit((v) => reg.mutate({ ...v, account_name: v.account_name || null }))}>

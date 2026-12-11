@@ -17,7 +17,7 @@ export function Logo({ dark = true }: { dark?: boolean }) {
   );
 }
 
-const TRUST = ["7 day free trial", "No card needed", "Built in Kenya"];
+const TRUST = ["1 month free trial", "No card needed", "Built in Kenya"];
 
 export function AuthLayout({ title, subtitle, children, footer }:
   { title: string; subtitle?: ReactNode; children: ReactNode; footer?: ReactNode }) {

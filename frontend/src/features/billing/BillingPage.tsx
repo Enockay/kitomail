@@ -1,6 +1,6 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { type BillingPlan, billingApi, CHANNEL_LABEL, formatKes } from "@/api/billing";
+import { type BillingPlan, billingApi, CHANNEL_LABEL, formatKes, formatUsd } from "@/api/billing";
 import { formatMb } from "@/api/account";
 import { errorMessage } from "@/api/client";
 import { InlineAlert } from "@/components/feedback/InlineAlert";
@@ -152,6 +152,7 @@ function PlanTile({ plan, months, current, disabled, loading, onPay }:
       <div>
         <span className="text-[28px] font-extrabold tracking-[-0.02em]">{formatKes(plan.price_kes_cents)}</span>
         <span className="text-[14px] text-muted"> / month</span>
+        {plan.price_usd_cents > 0 && <div className="text-[13px] text-muted">{formatUsd(plan.price_usd_cents)} a month</div>}
       </div>
       <ul className="m-0 flex list-none flex-col gap-1.5 p-0 text-[14px]">
         <li>{plan.max_domains} {plan.max_domains === 1 ? "domain" : "domains"}</li>
