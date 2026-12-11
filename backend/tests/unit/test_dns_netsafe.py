@@ -37,3 +37,22 @@ def test_guess_provider_from_nameservers():
 def test_catalog_entries_have_fields():
     for p in catalog.CATALOG.values():
         assert p.fields and all(f.key and f.label for f in p.fields)
+
+
+@pytest.mark.parametrize("ns,name", [
+    (["ns51.domaincontrol.com", "ns52.domaincontrol.com"], "GoDaddy"),
+    (["dana.ns.cloudflare.com"], "Cloudflare"),
+    (["dns1.registrar-servers.com"], "Namecheap"),
+    (["ns-1234.awsdns-12.org"], "Amazon Route 53"),
+    (["ns1-05.azure-dns.com"], "Microsoft Azure DNS"),
+    (["ns1.truehost.co.ke"], "Truehost (cPanel)"),
+    (["launch1.spaceship.net"], "Spaceship"),
+    (["ns1.notadomain-we-know.example"], None),
+    ([], None),
+])
+def test_dns_host_name(ns, name):
+    assert catalog.dns_host_name(ns) == name
+
+
+def test_google_does_not_swallow_googledomains():
+    assert catalog.dns_host_name(["ns-cloud-a1.googledomains.com"]) == "Google Domains (now Squarespace)"

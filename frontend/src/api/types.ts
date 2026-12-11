@@ -1947,6 +1947,8 @@ export interface components {
             nameservers: string[];
             /** Provider */
             provider: string | null;
+            /** Dns Host */
+            dns_host?: string | null;
         };
         /** DomainIn */
         DomainIn: {

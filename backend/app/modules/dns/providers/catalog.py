@@ -79,6 +79,65 @@ CATALOG: dict[str, ProviderInfo] = {
 }
 
 
+# Who runs a domain's DNS, from its nameservers: (match, company name). A match ending in "." is a substring
+# (for numbered names like ns-12.awsdns-34.com); otherwise the nameserver must equal it or end with "." + it.
+# Shown to customers as "Your DNS is at GoDaddy", including companies we cannot connect to yet.
+DNS_HOSTS: tuple[tuple[str, str], ...] = (
+    ("spaceship.net", "Spaceship"),
+    ("domaincontrol.com", "GoDaddy"),
+    ("cloudflare.com", "Cloudflare"),
+    ("registrar-servers.com", "Namecheap"),
+    ("namecheaphosting.com", "Namecheap hosting (cPanel)"),
+    ("web-hosting.com", "Namecheap hosting (cPanel)"),
+    ("hosting.com", "hosting.com (cPanel)"),
+    ("a2hosting.com", "hosting.com (cPanel)"),
+    ("truehost.cloud", "Truehost (cPanel)"),
+    ("truehost.co.ke", "Truehost (cPanel)"),
+    ("hostpinnacle.co.ke", "HostPinnacle (cPanel)"),
+    ("hostgator.com", "HostGator (cPanel)"),
+    ("bluehost.com", "Bluehost (cPanel)"),
+    ("dns-parking.com", "Hostinger"),
+    ("hostinger.com", "Hostinger"),
+    ("awsdns-", "Amazon Route 53"),
+    ("azure-dns.", "Microsoft Azure DNS"),
+    ("bdm.microsoftonline.com", "Microsoft 365"),
+    ("googledomains.com", "Google Domains (now Squarespace)"),
+    ("google.com", "Google Cloud DNS"),
+    ("squarespacedns.com", "Squarespace"),
+    ("wixdns.net", "Wix"),
+    ("vercel-dns.com", "Vercel"),
+    ("nsone.net", "NS1 (often Netlify)"),
+    ("digitalocean.com", "DigitalOcean"),
+    ("linode.com", "Linode (Akamai)"),
+    ("hetzner.com", "Hetzner"),
+    ("contabo.net", "Contabo"),
+    ("ovh.net", "OVHcloud"),
+    ("ui-dns.", "IONOS"),
+    ("gandi.net", "Gandi"),
+    ("porkbun.com", "Porkbun"),
+    ("dynadot.com", "Dynadot"),
+    ("name.com", "Name.com"),
+    ("hover.com", "Hover"),
+    ("worldnic.com", "Network Solutions"),
+    ("siteground.net", "SiteGround"),
+    ("dnsmadeeasy.com", "DNS Made Easy"),
+    ("ultradns.", "UltraDNS"),
+    ("zoho.com", "Zoho"),
+)
+
+
+def dns_host_name(nameservers: list[str]) -> str | None:
+    """The company that runs this domain's DNS, by name, if we know its nameservers."""
+    names = [n.lower().rstrip(".") for n in nameservers]
+    for match, name in DNS_HOSTS:
+        if match.endswith((".", "-")):
+            if any(match in n for n in names):
+                return name
+        elif any(n == match or n.endswith("." + match) for n in names):
+            return name
+    return None
+
+
 def get(code: str) -> ProviderInfo | None:
     return CATALOG.get(code)
 

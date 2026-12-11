@@ -58,7 +58,7 @@ async def detect(ctx: Admin, domain: str = Query(min_length=3, max_length=253)) 
         ns = sorted(n.rstrip(".").lower() for n in await run_in_threadpool(lookup, name, "NS"))
     except Exception:  # noqa: BLE001  timeouts and odd answers just mean "unknown"
         ns = []
-    return DetectOut(nameservers=ns, provider=catalog.guess_from_nameservers(ns))
+    return DetectOut(nameservers=ns, provider=catalog.guess_from_nameservers(ns), dns_host=catalog.dns_host_name(ns))
 
 
 @router.get("/dns-connections", response_model=list[ConnectionOut])

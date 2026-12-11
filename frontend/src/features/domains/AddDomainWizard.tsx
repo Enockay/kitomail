@@ -82,7 +82,7 @@ export function AddDomainWizard() {
 
       {step === 1 && (
         <div className="flex max-w-[860px] flex-col gap-[18px]">
-          <WhichOne nameservers={detected.data?.nameservers} loading={detected.isLoading}
+          <WhichOne nameservers={detected.data?.nameservers} loading={detected.isLoading} dnsHost={detected.data?.dns_host ?? null}
             provider={providers.data?.find((p) => p.code === detected.data?.provider)} />
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" role="radiogroup" aria-label="DNS method">
             {choices.map(([value, title, who, text]) => (
@@ -104,7 +104,8 @@ export function AddDomainWizard() {
               <h2 className="h2 mb-2">What happens next</h2>
               <ol className="list-decimal space-y-1.5 pl-5 text-[14.5px] text-muted">
                 <li>We show you a short list of records (MX, TXT and a few others) with a <b className="text-text">Copy</b> button for each.</li>
-                <li>Sign in where your domain's DNS is managed and add each record there, exactly as shown.</li>
+                <li>Sign in {detected.data?.dns_host ? <>at <b className="text-text">{detected.data.dns_host}</b></> : "where your domain's DNS is managed"}{" "}
+                  and add each record in its DNS settings, exactly as shown.</li>
                 <li>We check your domain every few minutes and tell you when each record is right. Mail starts working when all are green.</li>
               </ol>
               <p className="mt-3 text-[13.5px] text-muted">Changes usually show within an hour, sometimes up to a day.</p>
@@ -140,10 +141,10 @@ function company(ns: string): string {
   return parts.slice(-take).join(".");
 }
 
-function WhichOne({ nameservers, provider, loading }:
-  { nameservers?: string[]; provider?: DnsProviderInfo; loading: boolean }) {
+function WhichOne({ nameservers, provider, loading, dnsHost }:
+  { nameservers?: string[]; provider?: DnsProviderInfo; loading: boolean; dnsHost: string | null }) {
   const ns = nameservers ?? [];
-  const where = [...new Set(ns.map(company))].join(", ");
+  const where = dnsHost ?? [...new Set(ns.map(company))].join(", ");
   return (
     <section className="rounded-[14px] border border-primary/30 bg-primary-soft px-5 py-4 text-[14.5px]">
       <div className="font-extrabold text-primary-ink">Which option should I choose?</div>

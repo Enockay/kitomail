@@ -37,6 +37,7 @@ class ProviderOut(BaseModel):
 class DetectOut(BaseModel):
     nameservers: list[str]
     provider: str | None        # catalog code whose nameservers match, if any
+    dns_host: str | None = None  # the company running the DNS by name ("GoDaddy"), even one we cannot connect to
 
 
 class ConnectionTestIn(BaseModel):
