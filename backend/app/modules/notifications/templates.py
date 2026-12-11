@@ -17,6 +17,17 @@ FONT = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial,
 
 
 @dataclass
+class Section:
+    """A titled block under the main button: more steps, a table of settings, or a second link."""
+    title: str
+    paragraphs: list[str] = field(default_factory=list)
+    steps: list[str] = field(default_factory=list)
+    rows: list[tuple[str, str]] = field(default_factory=list)   # label, value (shown in monospace)
+    link_text: str | None = None
+    link_url: str | None = None
+
+
+@dataclass
 class Email:
     subject: str
     preheader: str                    # the grey preview line next to the subject in the inbox
@@ -28,6 +39,7 @@ class Email:
     steps: list[str] = field(default_factory=list)
     note: str | None = None           # small print under the button: expiry, "not you?"
     footer: str = "You are receiving this because this address is used for a KitoMail account."
+    sections: list[Section] = field(default_factory=list)
 
 
 def _p(text: str, *, size: int = 16, color: str = TEXT, margin: str = "0 0 16px") -> str:
@@ -35,20 +47,44 @@ def _p(text: str, *, size: int = 16, color: str = TEXT, margin: str = "0 0 16px"
             f"{escape(text)}</p>")
 
 
+def _steps(steps: list[str]) -> str:
+    if not steps:
+        return ""
+    rows = "".join(
+        f'<tr><td width="34" valign="top" style="padding:0 0 12px;">'
+        f'<div style="width:24px;height:24px;border-radius:12px;background:#E8EDFF;color:{PRIMARY};'
+        f'font-family:{FONT};font-size:13px;font-weight:700;line-height:24px;text-align:center;">{i}</div></td>'
+        f'<td valign="top" style="padding:2px 0 12px;font-family:{FONT};font-size:15px;line-height:1.5;color:{TEXT};">'
+        f"{escape(s)}</td></tr>"
+        for i, s in enumerate(steps, 1))
+    return f'<table role="presentation" cellpadding="0" cellspacing="0" style="margin:4px 0 12px;">{rows}</table>'
+
+
+def _section(sec: Section) -> str:
+    out = (f'<h2 style="margin:28px 0 12px;padding-top:24px;border-top:1px solid {BORDER};font-family:{FONT};'
+           f'font-size:18px;line-height:1.3;font-weight:800;color:{TEXT};">{escape(sec.title)}</h2>')
+    out += "".join(_p(p, size=15) for p in sec.paragraphs) + _steps(sec.steps)
+    if sec.rows:
+        rows = "".join(
+            f'<tr><td valign="top" style="padding:9px 12px;border-bottom:1px solid {BORDER};font-family:{FONT};'
+            f'font-size:13.5px;color:{MUTED};white-space:nowrap;">{escape(k)}</td>'
+            f'<td valign="top" style="padding:9px 12px;border-bottom:1px solid {BORDER};font-family:Menlo,Consolas,'
+            f'monospace;font-size:13.5px;color:{TEXT};overflow-wrap:anywhere;">{escape(v)}</td></tr>'
+            for k, v in sec.rows)
+        out += (f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:4px 0 8px;'
+                f'border:1px solid {BORDER};border-radius:10px;border-collapse:separate;background:#FAFBFD;">{rows}</table>')
+    if sec.link_text and sec.link_url:
+        out += (f'<p style="margin:4px 0 0;font-family:{FONT};font-size:15px;font-weight:700;">'
+                f'<a href="{escape(sec.link_url, quote=True)}" target="_blank" style="color:{PRIMARY};'
+                f'text-decoration:none;">{escape(sec.link_text)} &rarr;</a></p>')
+    return out
+
+
 def render(e: Email) -> tuple[str, str]:
     """Return (plain text, html)."""
     url = escape(e.button_url, quote=True)
-
-    steps_html = ""
-    if e.steps:
-        rows = "".join(
-            f'<tr><td width="34" valign="top" style="padding:0 0 12px;">'
-            f'<div style="width:24px;height:24px;border-radius:12px;background:#E8EDFF;color:{PRIMARY};'
-            f'font-family:{FONT};font-size:13px;font-weight:700;line-height:24px;text-align:center;">{i}</div></td>'
-            f'<td valign="top" style="padding:2px 0 12px;font-family:{FONT};font-size:15px;line-height:1.5;color:{TEXT};">'
-            f"{escape(s)}</td></tr>"
-            for i, s in enumerate(e.steps, 1))
-        steps_html = f'<table role="presentation" cellpadding="0" cellspacing="0" style="margin:4px 0 12px;">{rows}</table>'
+    steps_html = _steps(e.steps)
+    sections_html = "".join(_section(sec) for sec in e.sections)
 
     body = "".join(_p(p) for p in e.paragraphs)
     greeting = _p(e.greeting) if e.greeting else ""
@@ -79,6 +115,7 @@ def render(e: Email) -> tuple[str, str]:
             <td align="center" bgcolor="{PRIMARY}" style="border-radius:10px;">
               <a href="{url}" target="_blank" style="display:inline-block;padding:15px 28px;font-family:{FONT};font-size:16px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:10px;">{escape(e.button_text)} &rarr;</a>
             </td></tr></table>
+          {sections_html}
           {note}
           <p style="margin:24px 0 0;padding-top:20px;border-top:1px solid {BORDER};font-family:{FONT};font-size:13px;line-height:1.6;color:{MUTED};">
             Button not working? Copy this link into your browser:<br>
@@ -103,6 +140,14 @@ def render(e: Email) -> tuple[str, str]:
     if e.steps:
         text_parts.append("")
     text_parts += [f"{e.button_text}:", e.button_url, ""]
+    for sec in e.sections:
+        text_parts += [sec.title.upper(), ""]
+        text_parts += [x for p in sec.paragraphs for x in (p, "")]
+        text_parts += [f"{i}. {st}" for i, st in enumerate(sec.steps, 1)]
+        text_parts += [f"{k}: {v}" for k, v in sec.rows]
+        if sec.link_text and sec.link_url:
+            text_parts += [f"{sec.link_text}: {sec.link_url}"]
+        text_parts.append("")
     if e.note:
         text_parts += [e.note, ""]
     text_parts += ["--", e.footer, "KitoMail by Blackie Networks"]
@@ -164,7 +209,8 @@ def setup_link(address: str, link: str, webmail: str | None = None) -> Email:
         preheader="Open the link on the device you want to use.",
         heading=f"{address} is ready",
         paragraphs=["The mailbox is ready to use. Open the link below on the phone or computer where you want "
-                    "to read this mail."],
+                    "to read this mail.",
+                    f"We also sent a welcome email with these directions into {address} itself."],
         steps=["Open the link on that device.",
                "On iPhone or Mac, tap to install the profile. On other devices, follow the steps shown.",
                "Type the mailbox password when your mail app asks for it."],
@@ -172,6 +218,48 @@ def setup_link(address: str, link: str, webmail: str | None = None) -> Email:
         button_url=link,
         note=(f"No app at hand? Read and send mail in any browser at {webmail}, with the address and its password. "
               if webmail else "") + "The link expires in 7 days. It never contains the password.",
+    )
+
+
+def mailbox_welcome(address: str, display_name: str | None, organisation: str, webmail: str,
+                    setup_url: str, mail_host: str) -> Email:
+    """Sent into the new mailbox itself (and, if asked, a copy to the person's own address)."""
+    host = webmail.replace("https://", "").replace("http://", "")
+    return Email(
+        subject=f"Welcome to your new email address, {address}",
+        preheader="How to read your mail in a browser and on your phone, and the settings for any mail app.",
+        heading="Your new email address is ready",
+        greeting=first_name(display_name),
+        paragraphs=[f"{organisation} has set up {address} for you. This is your work email address: share it with "
+                    "customers and colleagues, and use it for everything to do with your work.",
+                    f"To read and send mail from any computer, go to {host} and sign in with your full email "
+                    "address and the password you were given. There is nothing to install."],
+        button_text="Open my mailbox",
+        button_url=webmail,
+        sections=[
+            Section("Put it on your phone",
+                    paragraphs=["Your phone's own mail app gets new mail the moment it arrives."],
+                    steps=["Open this email on your phone and tap Set up my phone below.",
+                           "On an iPhone, tap Install profile and follow the prompts. On Android, follow the steps "
+                           "shown for your app.",
+                           "Type your password when the mail app asks for it."],
+                    link_text="Set up my phone", link_url=setup_url),
+            Section("Settings for other mail apps",
+                    paragraphs=["Outlook, Thunderbird, Apple Mail and most other apps set themselves up from your "
+                                "email address and password. If one asks for details, use these:"],
+                    rows=[("Email and username", address),
+                          ("Incoming (IMAP)", f"{mail_host}, port 993, SSL/TLS"),
+                          ("Outgoing (SMTP)", f"{mail_host}, port 465, SSL/TLS"),
+                          ("Or outgoing", f"{mail_host}, port 587, STARTTLS"),
+                          ("Password", "The one you were given")]),
+            Section("Keep your mailbox safe",
+                    steps=["Never share your password. KitoMail will never ask for it by email, phone or message.",
+                           "Be careful with emails that urge you to sign in or pay quickly, even when they look "
+                           "familiar.",
+                           f"Forgot your password? Ask whoever manages email at {organisation} to set a new one."]),
+        ],
+        note="The phone setup link works for 7 days and never contains your password. After that, ask for a new one.",
+        footer=f"You are receiving this because {organisation} created this mailbox on KitoMail.",
     )
 
 

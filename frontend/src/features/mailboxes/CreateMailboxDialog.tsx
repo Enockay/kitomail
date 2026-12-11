@@ -19,6 +19,7 @@ const schema = z.object({
   local_part: localPart,
   display_name: z.string().trim().max(120).optional(),
   password: z.string().optional(),
+  welcome_copy_to: z.union([z.literal(""), z.string().trim().email("Type a full email address, like jane@gmail.com.")]).optional(),
 });
 type Values = z.infer<typeof schema>;
 
@@ -36,7 +37,8 @@ export function CreateMailboxDialog({ open, onClose, defaultDomainId }:
 
   const create = useMutation({
     mutationFn: (v: Values) => mailboxesApi.create({ domain_id: v.domain_id, local_part: v.local_part,
-      display_name: v.display_name || null, password: v.password || null }),
+      display_name: v.display_name || null, password: v.password || null,
+      welcome_copy_to: v.welcome_copy_to || null }),
     onSuccess: (mb) => {
       qc.invalidateQueries({ queryKey: ["mailboxes"] });
       if (mb.generated_password) setCreated(mb);
@@ -57,7 +59,8 @@ export function CreateMailboxDialog({ open, onClose, defaultDomainId }:
       {created ? (
         <div className="space-y-4">
           <InlineAlert tone="warn" title="Save this password now">
-            It is shown only once. Give it to the person who will use {created.address}.
+            It is shown only once. Give it to the person who will use {created.address}. A welcome email with
+            directions is on its way to the new mailbox.
           </InlineAlert>
           <CopyField label="Address" value={created.address} />
           <CopyField label="Password" value={created.generated_password ?? ""} />
@@ -83,6 +86,9 @@ export function CreateMailboxDialog({ open, onClose, defaultDomainId }:
           <Field label="Display name" placeholder="Jane Wanjiku" {...register("display_name")} hint="Optional" />
           <Field label="Password" type="password" autoComplete="new-password" {...register("password")}
             hint="Leave empty and we generate a strong one, shown once." />
+          <Field label="Also send the welcome email to" type="email" placeholder="jane@gmail.com"
+            {...register("welcome_copy_to")} error={errors.welcome_copy_to?.message}
+            hint="Optional. A welcome with directions always arrives in the new mailbox; add the person's own address so they get it before they sign in. The password is never included." />
           <div className="flex justify-end gap-2">
             <Button type="button" variant="secondary" onClick={() => finish()}>Cancel</Button>
             <Button type="submit" loading={create.isPending}>Create</Button>

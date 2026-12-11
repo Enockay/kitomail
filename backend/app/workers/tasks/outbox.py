@@ -36,6 +36,7 @@ HANDLERS: dict[str, str] = {
     "mailbox.deleted": "app.workers.tasks.mailboxes.disable",
     "mailbox.provisioned": "app.workers.tasks.setup.first_link",
     "setup.link_created": "app.workers.tasks.setup.send_link",
+    "setup.welcome_requested": "app.workers.tasks.setup.welcome",
     "mailbox.sending_paused": "app.workers.tasks.abuse.notify_paused",
     "billing.payment_started": "app.workers.tasks.billing.confirm_payment",
     "billing.payment_succeeded": "app.workers.tasks.billing.send_receipt",

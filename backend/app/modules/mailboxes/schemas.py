@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, EmailStr, Field
 
 
 class MailboxIn(BaseModel):
@@ -10,6 +10,9 @@ class MailboxIn(BaseModel):
     display_name: str | None = Field(None, max_length=120)
     quota_mb: int | None = Field(None, ge=1)
     password: str | None = Field(None, max_length=200, description="Leave empty to generate one")
+    welcome_copy_to: EmailStr | None = Field(
+        None, description="The welcome email always goes to the new mailbox; also send a copy here (e.g. the "
+                          "person's own address)")
 
 
 class MailboxPatch(BaseModel):

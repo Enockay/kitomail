@@ -2168,6 +2168,11 @@ export interface components {
              * @description Leave empty to generate one
              */
             password?: string | null;
+            /**
+             * Welcome Copy To
+             * @description The welcome email always goes to the new mailbox; also send a copy here (e.g. the person's own address)
+             */
+            welcome_copy_to?: string | null;
         };
         /** MailboxOut */
         MailboxOut: {

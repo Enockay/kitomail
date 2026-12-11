@@ -67,7 +67,10 @@ async def request_mailbox(db: AsyncSession, account_id: uuid.UUID, data: Mailbox
     db.add(mb)
     await db.flush()
     generated = await _set_password(mb, domain.name, data.password)
-    await publish(db, events.MAILBOX_REQUESTED, "mailbox", mb.id, {"mailbox_id": str(mb.id)})
+    payload = {"mailbox_id": str(mb.id)}
+    if data.welcome_copy_to:
+        payload["welcome_copy_to"] = str(data.welcome_copy_to)
+    await publish(db, events.MAILBOX_REQUESTED, "mailbox", mb.id, payload)
     await record(db, actor, "mailbox.create", "mailbox", mb.id, {"address": mb.address, "quota_mb": quota})
     return mb, generated
 

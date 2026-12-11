@@ -66,7 +66,10 @@ def provision(self, payload: dict) -> None:
         if row is None or row.status != "provisioning":
             return
         row.engine_ref, row.status, row.error = ref, row.desired_state, None
-        publish_sync(s, events.MAILBOX_PROVISIONED, "mailbox", row.id, {"mailbox_id": mailbox_id})
+        provisioned = {"mailbox_id": mailbox_id}
+        if payload.get("welcome_copy_to"):
+            provisioned["welcome_copy_to"] = payload["welcome_copy_to"]
+        publish_sync(s, events.MAILBOX_PROVISIONED, "mailbox", row.id, provisioned)
 
 
 @celery.task(name="app.workers.tasks.mailboxes.set_password", **RETRY)
