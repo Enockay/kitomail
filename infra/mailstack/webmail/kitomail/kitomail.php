@@ -68,13 +68,56 @@ class kitomail extends rcube_plugin
         return $args;
     }
 
-    /** People sign in with their full address, so call the field that. */
+    /** People sign in with their full address, so call the field that. The card's heading goes on top. */
     public function login_form($args)
     {
+        $mark = '<svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="11" fill="#3556E8"/>'
+            . '<g transform="translate(9 9)" fill="none" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"'
+            . ' stroke-linecap="round"><path d="M0 2.75h22v16.5H0zM0 4.1l11 8.25 11-8.25"/></g></svg>';
+        $head = '<div class="km-head"><div class="km-wordmark km-dark">' . $mark . '<span>KitoMail</span></div>'
+            . '<h1>Sign in to your mailbox</h1>'
+            . '<p>Use your full work email address, like you@yourcompany.co.ke.</p></div>';
+        $args['content'] = $head . $args['content'];
+        $args['content'] = preg_replace('#(<button[^>]*id="rcmloginsubmit"[^>]*>)[^<]*(</button>)#', '$1Sign in$2',
+            $args['content']);
         $args['content'] = str_replace('>Username</label>', '>Email address</label>', $args['content']);
         $args['content'] = str_replace('name="_user"', 'name="_user" type="email" inputmode="email"', $args['content']);
 
         return $args;
+    }
+
+    /** The sign-in page: a brand panel beside a sign-in card (the card alone on phones). */
+    private function login_page($html)
+    {
+        $mark = '<svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="11" fill="#3556E8"/>'
+            . '<g transform="translate(9 9)" fill="none" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"'
+            . ' stroke-linecap="round"><path d="M0 2.75h22v16.5H0zM0 4.1l11 8.25 11-8.25"/></g></svg>';
+        $tick = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 10.5l3 3 7-7" fill="none" stroke="currentColor"'
+            . ' stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+        $points = [
+            ['Read and send from any browser', 'Nothing to install. Your mail, folders and contacts in one place.'],
+            ['New mail on your phone', 'Add this address to your phone\'s mail app and get mail the moment it arrives.'],
+            ['Protected and signed', 'Spam filtering, encrypted connections and signed mail that inboxes trust.'],
+        ];
+        $list = '';
+        foreach ($points as $p) {
+            $list .= '<li><span class="km-tick">' . $tick . '</span><div><strong>' . $p[0] . '</strong><span>'
+                . $p[1] . '</span></div></li>';
+        }
+        $brand = '<aside class="km-brand" aria-hidden="true"><div class="km-brand-top">'
+            . '<div class="km-wordmark">' . $mark . '<span>KitoMail</span></div>'
+            . '<h2>Your work email,<br>wherever you are.</h2>'
+            . '<p class="km-lead">Sign in to read, write and organise your mail.</p>'
+            . '<ul class="km-points">' . $list . '</ul></div>'
+            . '<p class="km-brand-foot">KitoMail by Blackie Networks &middot; Built in Kenya</p></aside>';
+        $note = '<p class="kitomail-note">Forgot your password? Ask whoever manages email at your organisation'
+            . ' to set a new one.</p>';
+
+        $html = str_replace('<div id="layout-content"', $brand . '<div id="layout-content"', $html);
+        $html = str_replace('<div id="login-footer"', $note . '<div id="login-footer"', $html);
+        $html = preg_replace('/(<div id="login-footer"[^>]*>)\s*&nbsp;&bull;&nbsp;\s*/', '$1', $html);
+
+        return $html;
     }
 
     public function render_page($args)
@@ -89,10 +132,7 @@ class kitomail extends rcube_plugin
         $args['content'] = str_replace('</head>', $head . '</head>', $args['content']);
 
         if ($args['template'] == 'login') {
-            $note = '<p class="kitomail-note">Sign in with your full email address and its password.'
-                . ' Forgot it? Ask whoever manages email for your organisation.</p>';
-            $args['content'] = str_replace('<div id="login-footer"', $note . '<div id="login-footer"', $args['content']);
-            $args['content'] = preg_replace('/(<div id="login-footer"[^>]*>)\s*&nbsp;&bull;&nbsp;\s*/', '$1', $args['content']);
+            $args['content'] = $this->login_page($args['content']);
         }
 
         return $args;

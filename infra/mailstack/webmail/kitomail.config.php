@@ -46,6 +46,8 @@ $config['login_lc'] = 2;
 $config['mail_domain'] = '%d';
 
 $config['product_name'] = 'KitoMail';
+// Let browsers and password managers fill in the address and password on the sign-in page.
+$config['login_autocomplete'] = 2;
 $config['display_product_info'] = 0;
 $config['support_url'] = getenv('KITOMAIL_SUPPORT_URL') ?: 'https://kitomailer.com';
 $config['skin_logo'] = [
