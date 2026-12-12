@@ -36,6 +36,8 @@ export function describeAction(action: string, meta: Record<string, unknown>): s
     "mailbox.update": "Mailbox settings changed",
     "mailbox.delete": `Mailbox ${what} deleted`,
     "mailbox.restore": "Mailbox restored",
+    "mailbox.read_email": `Read an email in ${what}${meta.subject ? `: “${meta.subject}”` : ""}`,
+    "mailbox.download_attachment": `Downloaded ${meta.filename ?? "an attachment"} from ${what}`,
     "setup_link.create": "Setup link created",
     "setup_link.revoke": "Setup link revoked",
   };

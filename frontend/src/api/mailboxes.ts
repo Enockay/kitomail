@@ -30,3 +30,19 @@ export const publicSetupApi = {
   get: (token: string) => api.get<SetupInfo>(`/setup/${token}`).then((r) => r.data),
   profileUrl: (token: string) => `/api/v1/setup/${token}/ios.mobileconfig`,
 };
+
+export type InboxFolder = Schema<"InboxFolder">;
+export type InboxItem = Schema<"InboxItem">;
+export type InboxPage = Schema<"InboxPage">;
+export type InboxMessage = Schema<"InboxMessage">;
+
+/** Reading a mailbox from the dashboard (owners and admins). Nothing here marks mail as read or changes it. */
+export const inboxApi = {
+  folders: (id: string) => api.get<InboxFolder[]>(`/mailboxes/${id}/inbox/folders`).then((r) => r.data),
+  messages: (id: string, params: { folder: string; page: number; q?: string }) =>
+    api.get<InboxPage>(`/mailboxes/${id}/inbox/messages`, { params: { ...params, size: 50 } }).then((r) => r.data),
+  message: (id: string, uid: number, folder: string) =>
+    api.get<InboxMessage>(`/mailboxes/${id}/inbox/messages/${uid}`, { params: { folder } }).then((r) => r.data),
+  attachmentUrl: (id: string, uid: number, index: number, folder: string) =>
+    `/api/v1/mailboxes/${id}/inbox/messages/${uid}/attachments/${index}?folder=${encodeURIComponent(folder)}`,
+};

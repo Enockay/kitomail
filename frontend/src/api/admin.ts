@@ -175,6 +175,7 @@ export function describeActivity(action: string, m: Record<string, unknown>): st
         "dns_connection.delete": "Removed a DNS connection", "mailbox.create": `Created mailbox ${what}`,
         "mailbox.password_reset": "Changed a mailbox password", "mailbox.update": "Changed mailbox settings",
         "mailbox.delete": `Deleted mailbox ${what}`, "mailbox.restore": "Restored a mailbox",
+        "mailbox.read_email": `Read an email in ${what}`, "mailbox.download_attachment": `Downloaded an attachment from ${what}`,
         "setup_link.create": "Made a device setup link", "setup_link.revoke": "Revoked a setup link",
         "billing.checkout": "Started a payment", "billing.buy_emails": "Started buying Email API emails", "abuse.resume": "Resumed sending",
         "api_key.create": "Created an API key", "api_key.update": "Changed an API key", "api_key.revoke": "Revoked an API key",

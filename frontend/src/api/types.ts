@@ -576,6 +576,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/mailboxes/{mailbox_id}/inbox/folders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Inbox Folders */
+        get: operations["inbox_folders_api_v1_mailboxes__mailbox_id__inbox_folders_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/mailboxes/{mailbox_id}/inbox/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Inbox Messages */
+        get: operations["inbox_messages_api_v1_mailboxes__mailbox_id__inbox_messages_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/mailboxes/{mailbox_id}/inbox/messages/{uid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Inbox Message */
+        get: operations["inbox_message_api_v1_mailboxes__mailbox_id__inbox_messages__uid__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/mailboxes/{mailbox_id}/inbox/messages/{uid}/attachments/{index}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Inbox Attachment */
+        get: operations["inbox_attachment_api_v1_mailboxes__mailbox_id__inbox_messages__uid__attachments__index__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/aliases": {
         parameters: {
             query?: never;
@@ -2455,7 +2523,7 @@ export interface components {
             mailboxes_paused: number;
             /** Trials Ending Soon */
             trials_ending_soon: number;
-            /** Mrr Kes Cents */
+            /** Mrr Usd Cents */
             mrr_usd_cents: number;
             /** Revenue Total Cents */
             revenue_total_cents: number;
@@ -3378,6 +3446,116 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** InboxAddress */
+        InboxAddress: {
+            /** Name */
+            name: string;
+            /** Email */
+            email: string;
+        };
+        /** InboxAttachment */
+        InboxAttachment: {
+            /** Index */
+            index: number;
+            /** Filename */
+            filename: string;
+            /** Content Type */
+            content_type: string;
+            /** Size */
+            size: number;
+        };
+        /** InboxFolder */
+        InboxFolder: {
+            /**
+             * Id
+             * @description Folder name on the mail server; pass it back as folder.
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Total */
+            total: number;
+            /** Unseen */
+            unseen: number;
+        };
+        /** InboxItem */
+        InboxItem: {
+            /** Uid */
+            uid: number;
+            sender: components["schemas"]["InboxAddress"];
+            /** To */
+            to: components["schemas"]["InboxAddress"][];
+            /** Subject */
+            subject: string;
+            /**
+             * Date
+             * @description When the email arrived in this mailbox.
+             */
+            date: string | null;
+            /** Size */
+            size: number;
+            /**
+             * Seen
+             * @description Whether the mailbox user has read it. Reading here does not change this.
+             */
+            seen: boolean;
+            /** Flagged */
+            flagged: boolean;
+            /** Has Attachments */
+            has_attachments: boolean;
+        };
+        /** InboxMessage */
+        InboxMessage: {
+            /** Uid */
+            uid: number;
+            sender: components["schemas"]["InboxAddress"];
+            /** To */
+            to: components["schemas"]["InboxAddress"][];
+            /** Subject */
+            subject: string;
+            /**
+             * Date
+             * @description When the email arrived in this mailbox.
+             */
+            date: string | null;
+            /** Size */
+            size: number;
+            /**
+             * Seen
+             * @description Whether the mailbox user has read it. Reading here does not change this.
+             */
+            seen: boolean;
+            /** Flagged */
+            flagged: boolean;
+            /** Has Attachments */
+            has_attachments: boolean;
+            /** Cc */
+            cc: components["schemas"]["InboxAddress"][];
+            /** Reply To */
+            reply_to: components["schemas"]["InboxAddress"][];
+            /** Html */
+            html: string | null;
+            /** Text */
+            text: string | null;
+            /** Attachments */
+            attachments: components["schemas"]["InboxAttachment"][];
+        };
+        /** InboxPage */
+        InboxPage: {
+            /**
+             * Enabled
+             * @default true
+             */
+            enabled: boolean;
+            /** Total */
+            total: number;
+            /** Page */
+            page: number;
+            /** Size */
+            size: number;
+            /** Items */
+            items: components["schemas"]["InboxItem"][];
         };
         /** LimitIn */
         LimitIn: {
@@ -5622,6 +5800,154 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SendingOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    inbox_folders_api_v1_mailboxes__mailbox_id__inbox_folders_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-account-id"?: string | null;
+                authorization?: string | null;
+            };
+            path: {
+                mailbox_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InboxFolder"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    inbox_messages_api_v1_mailboxes__mailbox_id__inbox_messages_get: {
+        parameters: {
+            query?: {
+                folder?: string;
+                page?: number;
+                size?: number;
+                q?: string | null;
+            };
+            header?: {
+                "x-account-id"?: string | null;
+                authorization?: string | null;
+            };
+            path: {
+                mailbox_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InboxPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    inbox_message_api_v1_mailboxes__mailbox_id__inbox_messages__uid__get: {
+        parameters: {
+            query?: {
+                folder?: string;
+            };
+            header?: {
+                "x-account-id"?: string | null;
+                authorization?: string | null;
+            };
+            path: {
+                mailbox_id: string;
+                uid: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InboxMessage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    inbox_attachment_api_v1_mailboxes__mailbox_id__inbox_messages__uid__attachments__index__get: {
+        parameters: {
+            query?: {
+                folder?: string;
+            };
+            header?: {
+                "x-account-id"?: string | null;
+                authorization?: string | null;
+            };
+            path: {
+                mailbox_id: string;
+                uid: number;
+                index: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */

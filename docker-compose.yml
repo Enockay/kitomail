@@ -46,7 +46,11 @@ services:
   dovecot:
     build: ./infra/mailstack/dovecot
     hostname: ${MAIL_HOSTNAME:-mail.kitomailer.com}
-    environment: *db-env
+    environment:
+      <<: *db-env
+      # Lets the KitoMail dashboard read mailboxes for their owners. Use the same value as the platform's
+      # IMAP_MASTER_PASSWORD. Leave empty to turn the inbox reader off.
+      IMAP_MASTER_PASSWORD: ${IMAP_MASTER_PASSWORD:-}
     ports:
       - "143:143"
       - "993:993"
@@ -58,6 +62,7 @@ services:
       default:
         aliases: [kitomail-dovecot]   # webmail reads mail over 993 here
       coolify:
+        aliases: [kitomail-dovecot]   # the platform API reads mailboxes here (IMAP_HOST)
     restart: unless-stopped
 
   rspamd:

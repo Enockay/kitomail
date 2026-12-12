@@ -12,6 +12,7 @@ import { KeyValue } from "@/components/ui/Card";
 import { CopyField } from "@/components/ui/CopyField";
 import { Dialog } from "@/components/ui/Dialog";
 import { Field } from "@/components/ui/Field";
+import { MailboxInbox, useCanReadMail } from "@/features/mailboxes/MailboxInbox";
 import { DeviceSetupPanel, QrCard } from "@/features/setup/DeviceSetupPanel";
 import { formatDate } from "@/lib/format";
 import { useAuth } from "@/store/auth";
@@ -25,6 +26,7 @@ export function MailboxDetailPage() {
   const [newPw, setNewPw] = useState<string | null>(null);
   const [linkUrl, setLinkUrl] = useState<string | null>(null);
   const [sendTo, setSendTo] = useState("");
+  const canRead = useCanReadMail();
 
   const mb = useQuery({ queryKey: ["mailbox", id], queryFn: () => mailboxesApi.get(id),
     refetchInterval: (q) => (q.state.data?.status === "provisioning" ? 2000 : false) });
@@ -93,6 +95,8 @@ export function MailboxDetailPage() {
           Mail is kept until {formatDate(m.purge_after)}. Restore it before then to keep the address.
         </InlineAlert>
       )}
+
+      {canRead && m.status === "active" && <MailboxInbox mailboxId={id} />}
 
       {ready && setup.data && (
         <section className="card !p-[22px]">

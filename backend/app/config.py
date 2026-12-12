@@ -25,6 +25,14 @@ class Settings(BaseSettings):
     # Roundcube webmail. Empty means https://<mail_hostname>.
     webmail_url: str = ""
 
+    # Inbox reader: the dashboard reads a mailbox over IMAP as "<address>*<imap_master_user>". The password must
+    # match IMAP_MASTER_PASSWORD on the Dovecot service. Empty turns the reader off. Empty host means mail_hostname;
+    # in production use kitomail-dovecot (the internal Docker name). The certificate is checked against mail_hostname.
+    imap_host: str = ""
+    imap_port: int = 993
+    imap_master_user: str = "kitomail-api"
+    imap_master_password: str = ""
+
     access_token_minutes: int = 15
     refresh_token_days: int = 30
 

@@ -61,3 +61,52 @@ class MailboxCreated(MailboxOut):
 
 class PasswordOut(BaseModel):
     generated_password: str | None = None
+
+
+# --- Inbox reader ---
+
+class InboxFolder(BaseModel):
+    id: str = Field(description="Folder name on the mail server; pass it back as folder.")
+    name: str
+    total: int
+    unseen: int
+
+
+class InboxAddress(BaseModel):
+    name: str
+    email: str
+
+
+class InboxItem(BaseModel):
+    uid: int
+    sender: InboxAddress
+    to: list[InboxAddress]
+    subject: str
+    date: datetime | None = Field(description="When the email arrived in this mailbox.")
+    size: int
+    seen: bool = Field(description="Whether the mailbox user has read it. Reading here does not change this.")
+    flagged: bool
+    has_attachments: bool
+
+
+class InboxPage(BaseModel):
+    enabled: bool = True
+    total: int
+    page: int
+    size: int
+    items: list[InboxItem]
+
+
+class InboxAttachment(BaseModel):
+    index: int
+    filename: str
+    content_type: str
+    size: int
+
+
+class InboxMessage(InboxItem):
+    cc: list[InboxAddress]
+    reply_to: list[InboxAddress]
+    html: str | None
+    text: str | None
+    attachments: list[InboxAttachment]

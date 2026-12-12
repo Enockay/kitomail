@@ -12,6 +12,7 @@ import { AddDomainWizard } from "@/features/domains/AddDomainWizard";
 import { DomainDetailPage } from "@/features/domains/DomainDetailPage";
 import { DomainsPage } from "@/features/domains/DomainsPage";
 import { MailboxDetailPage } from "@/features/mailboxes/MailboxDetailPage";
+import { MailboxEmailPage } from "@/features/mailboxes/MailboxInbox";
 import { MailboxesPage } from "@/features/mailboxes/MailboxesPage";
 import { EmailApiPage } from "@/features/email-api/EmailApiPage";
 import { LandingPage } from "@/features/landing/LandingPage";
@@ -52,6 +53,7 @@ const routes: RouteObject[] = [
       { path: "domains/:id", element: <RequireRole roles={ADMIN}><DomainDetailPage /></RequireRole> },
       { path: "mailboxes", element: <MailboxesPage /> },
       { path: "mailboxes/:id", element: <MailboxDetailPage /> },
+      { path: "mailboxes/:id/emails/:uid", element: <MailboxEmailPage /> },
       { path: "aliases", element: <AliasesPage /> },
       { path: "email-api", element: <EmailApiPage /> },
       { path: "billing", element: <BillingPage /> },
