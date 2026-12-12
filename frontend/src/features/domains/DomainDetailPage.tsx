@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "react-router-dom";
 import { errorMessage } from "@/api/client";
-import { connectionsApi, domainsApi, providersApi } from "@/api/domains";
+import { connectionsApi, domainsApi, type Plan, providersApi } from "@/api/domains";
 import { mailboxesApi } from "@/api/mailboxes";
 import { InlineAlert } from "@/components/feedback/InlineAlert";
 import { ProgressSteps } from "@/components/feedback/ProgressSteps";
@@ -14,6 +14,7 @@ import { formatDate, timeAgo } from "@/lib/format";
 import { DOMAIN_STEPS } from "./AddDomainWizard";
 import { ChangePlanReview } from "./ChangePlanReview";
 import { DnsHealthTable, RECORD_LABELS } from "./DnsHealthTable";
+import { DnsProgress, isSettling } from "./DnsProgress";
 
 const TRANSIENT = ["pending", "awaiting_dns", "verifying"];
 const STEP_OF: Record<string, number> = { pending: 1, awaiting_dns: 2, verifying: 3, active: 5, degraded: 5 };
@@ -23,15 +24,18 @@ export function DomainDetailPage() {
   const { id = "" } = useParams();
   const qc = useQueryClient();
   const poll = (busy: boolean) => (busy ? 3000 : false);
+  // Keep refreshing while a change is settling, also on a live domain being repaired.
+  const settlingNow = () => isSettling(qc.getQueryData<Plan | null>(["domain", id, "plan"]),
+    qc.getQueryData<{ status: string }>(["domain", id])?.status ?? "");
 
   const domain = useQuery({ queryKey: ["domain", id], queryFn: () => domainsApi.get(id),
-    refetchInterval: (q) => poll(TRANSIENT.includes(q.state.data?.status ?? "")) });
+    refetchInterval: (q) => poll(TRANSIENT.includes(q.state.data?.status ?? "") || settlingNow()) });
   const busy = TRANSIENT.includes(domain.data?.status ?? "");
   const records = useQuery({ queryKey: ["domain", id, "dns"], queryFn: () => domainsApi.records(id),
-    enabled: !!domain.data, refetchInterval: poll(busy) });
+    enabled: !!domain.data, refetchInterval: () => poll(busy || settlingNow()) });
   const auto = domain.data?.dns_mode === "auto";
   const plan = useQuery({ queryKey: ["domain", id, "plan"], queryFn: () => domainsApi.latestPlan(id),
-    enabled: auto, refetchInterval: poll(busy) });
+    enabled: auto, refetchInterval: () => poll(busy || settlingNow()) });
   const conns = useQuery({ queryKey: ["dns-connections"], queryFn: connectionsApi.list, enabled: auto });
   const boxes = useQuery({ queryKey: ["mailboxes", "domain", id], queryFn: () => mailboxesApi.list({ domain_id: id }) });
   // For records added by hand: name the company running the DNS, to show its quirks next to the records.
@@ -51,7 +55,10 @@ export function DomainDetailPage() {
   const live = d.status === "active" || d.status === "degraded";
   const recs = records.data ?? [];
   const okCount = recs.filter((r) => r.observed_status === "ok").length;
-  const broken = recs.filter((r) => r.observed_status === "missing" || r.observed_status === "mismatch");
+  const settling = auto && isSettling(plan.data, d.status);
+  const broken = settling ? [] : recs.filter((r) => r.observed_status === "missing" || r.observed_status === "mismatch");
+  const progressPlan = auto && plan.data && plan.data.status !== "draft" && plan.data.status !== "cancelled"
+    && (busy || settling || plan.data.status === "failed") ? plan.data : null;
   const draftPlan = auto && plan.data?.status === "draft" ? plan.data : null;
   const nextRotation = d.dkim_rotated_at
     ? new Date(new Date(d.dkim_rotated_at).getTime() + DKIM_ROTATION_DAYS * 86400_000).toISOString() : null;
@@ -87,6 +94,10 @@ export function DomainDetailPage() {
 
       {d.status === "pending" && <InlineAlert tone="info" title="Preparing the mail server">Creating the domain and its DKIM key. This takes a few seconds.</InlineAlert>}
 
+      {progressPlan && recs.length > 0 && (
+        <DnsProgress plan={progressPlan} records={recs} domainStatus={d.status} provider={provider} lastCheck={d.last_dns_check_at} activatedAt={d.activated_at} />
+      )}
+
       {draftPlan && <ChangePlanReview domainId={id} domainName={d.name} plan={draftPlan} providerName={provider} />}
 
       {live && (
@@ -118,7 +129,7 @@ export function DomainDetailPage() {
                 <Button variant="soft" loading={check.isPending} onClick={() => check.mutate()}>Check now</Button>
               </div>
             </div>
-            <DnsHealthTable records={recs} manual={!auto} domain={d.name} dnsHost={dnsHost.data?.dns_host} />
+            <DnsHealthTable records={recs} manual={!auto} domain={d.name} dnsHost={dnsHost.data?.dns_host} settling={settling} />
           </section>
         </div>
       )}

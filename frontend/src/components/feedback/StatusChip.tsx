@@ -14,7 +14,7 @@ const STATUS: Record<string, [Tone, string]> = {
   provisioning: ["warn", "Setting up"], pending: ["warn", "Preparing"], awaiting_dns: ["warn", "Waiting for DNS"],
   verifying: ["warn", "Verifying"], unknown: ["neutral", "Not checked"],
   degraded: ["danger", "Degraded"], broken: ["danger", "Broken"], error: ["danger", "Error"],
-  missing: ["danger", "Missing"], mismatch: ["danger", "Wrong value"], conflict: ["danger", "Conflict"],
+  missing: ["danger", "Missing"], mismatch: ["danger", "Wrong value"], conflict: ["danger", "Conflict"], updating: ["info", "Updating"],
   suspended: ["neutral", "Suspended"], deleting: ["neutral", "Deleted"], disabled: ["neutral", "Disabled"],
   trial: ["info", "Trial"], past_due: ["warn", "Payment due"],
 };

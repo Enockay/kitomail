@@ -17,15 +17,18 @@ export function expectedValue(r: DnsRecord) {
 }
 
 /** Automatic mode shows what DNS returned. Manual mode shows each field the way DNS providers' forms ask for it. */
-export function DnsHealthTable({ records, manual, domain, dnsHost }:
-  { records: DnsRecord[]; manual: boolean; domain?: string; dnsHost?: string | null }) {
-  const sorted = [...records].sort((a, b) => ORDER.indexOf(a.purpose) - ORDER.indexOf(b.purpose));
+export function DnsHealthTable({ records, manual, domain, dnsHost, settling = false }:
+  { records: DnsRecord[]; manual: boolean; domain?: string; dnsHost?: string | null; settling?: boolean }) {
+  // Just after a change is written, a wrong value is usually the old one still being served: show "Updating".
+  const view = (r: DnsRecord) => (settling && !manual && (r.observed_status === "missing" || r.observed_status === "mismatch")
+    ? { ...r, observed_status: "updating" } : r);
+  const sorted = [...records].sort((a, b) => ORDER.indexOf(a.purpose) - ORDER.indexOf(b.purpose)).map(view);
   if (manual) return <ManualRecords records={sorted} domain={domain} dnsHost={dnsHost ?? null} />;
   return (
     <>
     <MobileList>
       {sorted.map((r) => {
-        const bad = r.observed_status !== "ok" && r.observed_status !== "unknown";
+        const bad = !["ok", "unknown", "updating"].includes(r.observed_status);
         return (
           <MobileItem key={r.id}>
             <div className="flex items-start justify-between gap-2">
@@ -58,7 +61,7 @@ export function DnsHealthTable({ records, manual, domain, dnsHost }:
         <thead><tr><th>Record</th><th>{manual ? "Add this value" : "Found in DNS"}</th><th className="!text-right">Status</th></tr></thead>
         <tbody>
           {sorted.map((r) => {
-            const bad = r.observed_status !== "ok" && r.observed_status !== "unknown";
+            const bad = !["ok", "unknown", "updating"].includes(r.observed_status);
             return (
               <tr key={r.id} className="align-top">
                 <td className="py-3 pr-3.5">
@@ -74,7 +77,7 @@ export function DnsHealthTable({ records, manual, domain, dnsHost }:
                       <CopyButton value={expectedValue(r)} label={`${r.purpose} value`} />
                     </div>
                   ) : (
-                    <span className={bad ? "text-danger" : ""}>{r.observed_value ?? (r.observed_status === "unknown" ? "Not checked yet" : "Nothing found")}</span>
+                    <span className={bad ? "text-danger" : r.observed_status === "updating" ? "text-muted" : ""}>{r.observed_value ?? (r.observed_status === "unknown" ? "Not checked yet" : "Nothing found")}</span>
                   )}
                   {manual && bad && r.observed_value && <div className="mt-1 text-danger">Found instead: {r.observed_value}</div>}
                 </td>
