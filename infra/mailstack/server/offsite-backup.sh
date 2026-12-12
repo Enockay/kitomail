@@ -75,6 +75,7 @@ if [ "$(date +%u)" = 7 ] || [ "${FORCE_CHECK:-}" = 1 ]; then
 fi
 
 snapshots=$(restic snapshots --json)
+report_restore_points "$snapshots"
 latest=$(echo "$snapshots" | tr ',' '\n' | grep '"short_id"' | tail -1 | cut -d'"' -f4)
 count=$(echo "$snapshots" | tr ',' '\n' | grep -c '"short_id"' || true)
 echo "$(date -Iseconds) ok $latest" > "$STATUS"

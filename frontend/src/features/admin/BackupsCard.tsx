@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { Link, useLocation } from "react-router-dom";
 import { adminApi } from "@/api/admin";
 import type { Schema } from "@/api/schema";
 import { StatusChip, type Tone } from "@/components/feedback/StatusChip";
@@ -89,8 +90,11 @@ export function BackupsCard() {
     refetchInterval: (query) => (query.state.data && [query.state.data.local, query.state.data.offsite].some((p) => p.state === "running") ? 5000 : 60_000),
   });
   const b = q.data;
+  const onPage = useLocation().pathname === "/admin/backups";
+  const points = b?.restore_points.length ?? 0;
   return (
-    <Card title="Backups" subtitle={b?.schedule}>
+    <Card title={onPage ? "Status" : "Backups"} subtitle={b?.schedule}
+      actions={!onPage && <Link to="/admin/backups" className="text-[13.5px] font-bold text-primary">{points ? `See all ${points} restore points` : "See backups"}</Link>}>
       {!b ? <p className="m-0 text-muted">{q.isError ? "Could not load backup status." : "Loading…"}</p> : (
         <div className="divide-y divide-border">
           <Row title="On this server" where="Database, mailboxes, DKIM keys and webmail contacts · 7 days kept" part={b.local} steps={LOCAL_STEPS} />

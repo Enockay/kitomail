@@ -352,7 +352,34 @@ class BackupPart(BaseModel):
     size: str | None = None
 
 
+class RestorePoint(BaseModel):
+    """An off-site restic snapshot."""
+    id: str
+    time: datetime
+    files: int | None = None
+    bytes: int | None = None        # size of everything in this restore point
+    uploaded: int | None = None     # new data this run sent to B2, compressed and encrypted
+    tags: list[str] = []
+
+
+class LocalCopy(BaseModel):
+    """One day's copy in /var/backups/kitomail; files maps db, mail, dkim, webmail to bytes."""
+    day: date
+    files: dict[str, int]
+
+
+class BackupRun(BaseModel):
+    kind: str                       # local or offsite
+    state: str                      # ok or failed
+    detail: str
+    started_at: datetime | None = None
+    finished_at: datetime
+
+
 class BackupsOut(BaseModel):
     local: BackupPart
     offsite: BackupPart
     schedule: str = "Every night at 02:30 server time"
+    restore_points: list[RestorePoint] = []
+    local_copies: list[LocalCopy] = []
+    history: list[BackupRun] = []

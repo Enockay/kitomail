@@ -18,3 +18,17 @@ def test_backup_states():
     stuck = backup_part("offsite", {**running, "started_at": iso(timedelta(hours=5))}, now)
     assert stuck.state == "failed" and "Uploading changes" in stuck.detail
     assert backup_part("local", {"state": "failed", "detail": "x", "extra": 1}, now).state == "failed"
+
+
+def test_backups_lists():
+    from app.modules.admin import schemas as s
+
+    out = s.BackupsOut(
+        local=backup_part("local", None, utcnow()), offsite=backup_part("offsite", None, utcnow()),
+        restore_points=[s.RestorePoint.model_validate({
+            "id": "f03cb381", "tags": ["nightly"], "time": "2026-12-12T09:50:59.477182932Z",
+            "bytes": 2479, "files": 5, "uploaded": 3966})],
+        local_copies=[s.LocalCopy.model_validate({"day": "2026-12-12", "files": {"db": 2462, "mail": 212}})],
+        history=[s.BackupRun.model_validate({"kind": "offsite", "state": "ok", "detail": "x", "started_at": None,
+                                             "finished_at": "2026-12-12T09:51:03.892089+00:00"})])
+    assert out.restore_points[0].time.year == 2026 and out.local_copies[0].files["db"] == 2462

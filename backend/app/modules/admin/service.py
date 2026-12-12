@@ -750,5 +750,12 @@ async def backups(db: AsyncSession) -> s.BackupsOut:
     setting = await db.get(Setting, "backup_status")
     value = setting.value if setting and isinstance(setting.value, dict) else {}
     now = utcnow()
+    def items(kind: str) -> list[Any]:
+        part = value.get(kind)
+        return part.get("items") or [] if isinstance(part, dict) else []
+
     return s.BackupsOut(local=backup_part("local", value.get("local"), now),
-                        offsite=backup_part("offsite", value.get("offsite"), now))
+                        offsite=backup_part("offsite", value.get("offsite"), now),
+                        restore_points=[s.RestorePoint.model_validate(i) for i in items("offsite")],
+                        local_copies=[s.LocalCopy.model_validate(i) for i in items("local")],
+                        history=[s.BackupRun.model_validate(h) for h in value.get("history") or []])

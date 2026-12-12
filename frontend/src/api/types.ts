@@ -3040,6 +3040,22 @@ export interface components {
             /** Size */
             size?: string | null;
         };
+        /** BackupRun */
+        BackupRun: {
+            /** Kind */
+            kind: string;
+            /** State */
+            state: string;
+            /** Detail */
+            detail: string;
+            /** Started At */
+            started_at?: string | null;
+            /**
+             * Finished At
+             * Format: date-time
+             */
+            finished_at: string;
+        };
         /** BackupsOut */
         BackupsOut: {
             local: components["schemas"]["BackupPart"];
@@ -3049,6 +3065,21 @@ export interface components {
              * @default Every night at 02:30 server time
              */
             schedule: string;
+            /**
+             * Restore Points
+             * @default []
+             */
+            restore_points: components["schemas"]["RestorePoint"][];
+            /**
+             * Local Copies
+             * @default []
+             */
+            local_copies: components["schemas"]["LocalCopy"][];
+            /**
+             * History
+             * @default []
+             */
+            history: components["schemas"]["BackupRun"][];
         };
         /** BillingOut */
         BillingOut: {
@@ -3696,6 +3727,21 @@ export interface components {
              */
             created_at: string;
         };
+        /**
+         * LocalCopy
+         * @description One day's copy in /var/backups/kitomail; files maps db, mail, dkim, webmail to bytes.
+         */
+        LocalCopy: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Files */
+            files: {
+                [key: string]: number;
+            };
+        };
         /** LoginIn */
         LoginIn: {
             /**
@@ -4178,6 +4224,30 @@ export interface components {
             token: string;
             /** Password */
             password: string;
+        };
+        /**
+         * RestorePoint
+         * @description An off-site restic snapshot.
+         */
+        RestorePoint: {
+            /** Id */
+            id: string;
+            /**
+             * Time
+             * Format: date-time
+             */
+            time: string;
+            /** Files */
+            files?: number | null;
+            /** Bytes */
+            bytes?: number | null;
+            /** Uploaded */
+            uploaded?: number | null;
+            /**
+             * Tags
+             * @default []
+             */
+            tags: string[];
         };
         /**
          * SendingOut

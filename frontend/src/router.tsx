@@ -22,6 +22,7 @@ import { BillingReturnPage } from "@/features/billing/BillingReturnPage";
 import { AdminCustomerPage } from "@/features/admin/AdminCustomerPage";
 import { AdminEmailApiPage } from "@/features/admin/AdminEmailApiPage";
 import { AdminSupportPage } from "@/features/admin/AdminSupportPage";
+import { AdminBackupsPage } from "@/features/admin/AdminBackupsPage";
 import { HelpPage } from "@/features/support/HelpPage";
 import { SupportPage } from "@/features/support/SupportPage";
 import { AdminLayout, RequireAdmin } from "@/features/admin/AdminLayout";
@@ -76,6 +77,7 @@ const routes: RouteObject[] = [
       { path: "email-api", element: <AdminEmailApiPage /> },
       { path: "sending", element: <AdminSendingPage /> },
       { path: "support", element: <AdminSupportPage /> },
+      { path: "backups", element: <AdminBackupsPage /> },
       { path: "activity", element: <AdminActivityPage /> },
     ],
   },

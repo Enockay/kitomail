@@ -41,6 +41,7 @@ if [ -n "$WEBMAIL" ]; then tar -czf "$DEST/webmail-$DAY.tar.gz" -C "$WEBMAIL" .;
 find "$DEST" -maxdepth 1 -type f -name '*-20*' -mtime +7 -delete
 SIZE=$(du -sh "$DEST" | cut -f1)
 report local ok "Database, mailboxes, DKIM keys and webmail contacts saved on the server (7 days kept)." "$DAY" "$SIZE"
+report_local_copies
 trap - EXIT
 echo "$(date -Iseconds) backup done: $SIZE in $DEST"
 
