@@ -25,7 +25,7 @@ const PAGE = 50;
 const KEY = ["admin", "email-api"];
 
 const pct = (r: number) => `${(r * 100).toFixed(r && r < 0.01 ? 2 : 1)}%`;
-const n = (v: number) => v.toLocaleString();
+const n = (v: number | null | undefined) => (v ?? 0).toLocaleString();
 
 export function AdminEmailApiPage() {
   const [params, setParams] = useSearchParams();

@@ -1,4 +1,5 @@
-import { createBrowserRouter } from "react-router-dom";
+import { createBrowserRouter, type RouteObject } from "react-router-dom";
+import { RouteError } from "@/components/feedback/RouteError";
 import { AppShell } from "@/components/layout/AppShell";
 import { AliasesPage } from "@/features/aliases/AliasesPage";
 import { ForgotPasswordPage } from "@/features/auth/ForgotPasswordPage";
@@ -40,7 +41,7 @@ function Placeholder({ title }: { title: string }) {
 const ADMIN = ["owner", "admin"];
 
 // Route list from section 18.2.
-export const router = createBrowserRouter([
+const routes: RouteObject[] = [
   {
     path: "/",
     element: <RequireAuth><AppShell /></RequireAuth>,
@@ -83,4 +84,7 @@ export const router = createBrowserRouter([
   { path: "/forgot-password", element: <ForgotPasswordPage /> },
   { path: "/reset-password", element: <ResetPasswordPage /> },
   { path: "/setup/:token", element: <PublicSetupPage /> },
-]);
+];
+
+// Every top-level route shows a friendly error (and reloads after a deploy) instead of React Router's default.
+export const router = createBrowserRouter(routes.map((r) => ({ errorElement: <RouteError />, ...r })));
