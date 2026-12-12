@@ -614,7 +614,8 @@ function ApiPausedCard() {
   const items = list.data ?? [];
   const pct = (n: number, of: number) => (of ? `${Math.round((n / of) * 100)}%` : "0%");
   return (
-    <Card title="Email API" subtitle="Accounts whose API sending stopped for too many bounces or spam reports. Talk to the customer before resuming.">
+    <Card title="Email API" subtitle="Accounts whose API sending stopped for too many bounces or spam reports. Talk to the customer before resuming."
+      actions={<Link to="/admin/email-api?tab=accounts" className="text-[14px] font-semibold">All Email API accounts</Link>}>
       {list.isLoading ? <p className="text-muted">Loading…</p> : items.length === 0 ? (
         <EmptyState title="No paused accounts" body="Over 10% bounces, or 0.5% spam reports, in 7 days pauses an account's API sending." />
       ) : (

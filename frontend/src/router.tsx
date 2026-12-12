@@ -18,6 +18,7 @@ import { PublicSetupPage } from "@/features/setup/PublicSetupPage";
 import { BillingPage } from "@/features/billing/BillingPage";
 import { BillingReturnPage } from "@/features/billing/BillingReturnPage";
 import { AdminCustomerPage } from "@/features/admin/AdminCustomerPage";
+import { AdminEmailApiPage } from "@/features/admin/AdminEmailApiPage";
 import { AdminLayout, RequireAdmin } from "@/features/admin/AdminLayout";
 import {
   AdminActivityPage, AdminCustomersPage, AdminOverviewPage, AdminPaymentsPage, AdminPlansPage, AdminSendingPage,
@@ -64,6 +65,7 @@ export const router = createBrowserRouter([
       { path: "customers/:id", element: <AdminCustomerPage /> },
       { path: "plans", element: <AdminPlansPage /> },
       { path: "payments", element: <AdminPaymentsPage /> },
+      { path: "email-api", element: <AdminEmailApiPage /> },
       { path: "sending", element: <AdminSendingPage /> },
       { path: "activity", element: <AdminActivityPage /> },
     ],

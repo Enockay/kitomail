@@ -23,7 +23,7 @@ import { WebhooksTab } from "./WebhooksTab";
 const SENDABLE = ["active", "degraded"];
 const PAGE = 25;
 /** One status for an email: where it is, then what happened to its recipients. */
-function outcome(m: ApiEmail): [Tone, string] {
+export function outcome(m: Pick<ApiEmail, "status" | "scheduled_at" | "recipients" | "delivered" | "bounced" | "complained">): [Tone, string] {
   if (m.status === "scheduled") return ["info", m.scheduled_at ? `Scheduled · ${shortTime(m.scheduled_at)}` : "Scheduled"];
   if (m.status === "canceled") return ["neutral", "Canceled"];
   if (m.status === "queued") return ["warn", "Queued"];
@@ -42,7 +42,7 @@ function shortTime(iso: string): string {
   return new Date(iso).toLocaleString(undefined, { weekday: "short", hour: "2-digit", minute: "2-digit" });
 }
 
-function EmailStatus({ email }: { email: ApiEmail }) {
+export function EmailStatus({ email }: { email: Parameters<typeof outcome>[0] }) {
   const [tone, label] = outcome(email);
   return <StatusChip tone={tone} label={label} />;
 }
@@ -408,7 +408,7 @@ function EmailsCard() {
   );
 }
 
-const EVENT_LABEL: Record<string, [Tone, string]> = {
+export const EVENT_LABEL: Record<string, [Tone, string]> = {
   delivered: ["ok", "Delivered"], bounced: ["danger", "Bounced"], deferred: ["warn", "Delayed, still trying"],
   complained: ["danger", "Spam report"], suppressed: ["neutral", "Skipped: suppressed"],
 };

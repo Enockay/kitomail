@@ -18,6 +18,11 @@ export type AccountPatch = Schema<"AccountPatch">;
 export type AdminMember = Schema<"AdminMember">;
 export type AdminMailbox = Schema<"AdminMailbox">;
 export type AdminDomain = Schema<"AdminDomain">;
+export type ApiOverview = Schema<"ApiOverview">;
+export type AccountApi = Schema<"AccountApi">;
+export type AdminEmail = Schema<"AdminEmail">;
+export type AdminEmailDetail = Schema<"AdminEmailDetail">;
+export type AdminKey = Schema<"AdminKey">;
 
 const d = <T,>(p: Promise<{ data: T }>) => p.then((r) => r.data);
 
@@ -60,6 +65,20 @@ export const adminApi = {
   resume: (mailboxId: string) => api.post(`/admin/sending/${mailboxId}/resume`),
   apiPaused: () => d(api.get<ApiPausedAccount[]>("/admin/sending/api-paused")),
   resumeApi: (accountId: string) => api.post(`/admin/sending/api/${accountId}/resume`),
+  emailApi: {
+    overview: () => d(api.get<ApiOverview>("/admin/email-api/overview")),
+    accounts: (q?: string) => d(api.get<AccountApi[]>("/admin/email-api/accounts", { params: { q: q || undefined } })),
+    messages: (params: { account_id?: string; status?: string; q?: string; limit?: number; offset?: number }) =>
+      d(api.get<Schema<"AdminEmailList">>("/admin/email-api/messages", { params })),
+    message: (id: string) => d(api.get<AdminEmailDetail>(`/admin/email-api/messages/${id}`)),
+    keys: (params: { account_id?: string; include_revoked?: boolean }) =>
+      d(api.get<AdminKey[]>("/admin/email-api/keys", { params })),
+    revokeKey: (id: string) => api.post(`/admin/email-api/keys/${id}/revoke`),
+    pause: (accountId: string, reason: string) => api.post(`/admin/email-api/accounts/${accountId}/pause`, { reason }),
+    resume: (accountId: string) => api.post(`/admin/email-api/accounts/${accountId}/resume`),
+    setLimit: (accountId: string, daily_limit: number | null) =>
+      api.put(`/admin/email-api/accounts/${accountId}/limit`, { daily_limit }),
+  },
   activity: () => d(api.get<AdminActivity[]>("/admin/activity")),
 };
 
@@ -130,6 +149,11 @@ export function describeActivity(action: string, m: Record<string, unknown>): st
     case "admin.update_plan": return `Edited the ${m.plan} plan`;
     case "admin.show_prices": return m.show_prices ? "Turned on prices on the website" : "Hid prices on the website";
     case "admin.recheck_payment": return `Asked Paystack about ${m.reference}`;
+    case "admin.api_pause": return `Paused Email API sending: ${m.reason}`;
+    case "admin.api_resume": return "Resumed Email API sending";
+    case "admin.api_limit": return m.to === null || m.to === undefined ? "Set the Email API limit back to the plan's"
+      : `Set the Email API limit to ${Number(m.to).toLocaleString()} a day`;
+    case "admin.api_key_revoke": return `Revoked API key ${m.name} (${m.prefix}…)`;
     default: {
       const what = (m.address ?? m.name ?? m.domain ?? "") as string;
       const map: Record<string, string> = {

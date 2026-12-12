@@ -208,10 +208,15 @@ async def used_on(db: AsyncSession, account_id: uuid.UUID, start: datetime) -> i
     return int(used or 0)
 
 
+def daily_limit(account: Account, plan: Plan) -> int:
+    """The plan's Email API limit, unless KitoMail staff set one for this account."""
+    return account.api_daily_limit if account.api_daily_limit is not None else plan.api_emails_per_day
+
+
 async def usage(db: AsyncSession, account: Account, plan: Plan) -> dict:
     start = day_start(utcnow())
     used = await used_on(db, account.id, start)
-    return {"sent_today": int(used), "daily_limit": plan.api_emails_per_day, "resets_at": start + timedelta(days=1),
+    return {"sent_today": int(used), "daily_limit": daily_limit(account, plan), "resets_at": start + timedelta(days=1),
             "paused": account.api_paused_at is not None, "paused_reason": account.api_paused_reason}
 
 
@@ -308,7 +313,7 @@ async def send(db: AsyncSession, caller: Caller, body: SendEmail, idempotency_ke
     r = get_redis()
     async with r.lock(f"lock:apiquota:{account_id}", timeout=10, blocking_timeout=5):
         day = day_start(scheduled_at or utcnow())
-        used, limit = await used_on(db, account_id, day), caller.plan.api_emails_per_day
+        used, limit = await used_on(db, account_id, day), daily_limit(caller.account, caller.plan)
         if used + recipients > limit:
             which = "today" if scheduled_at is None or day == day_start(utcnow()) else f"on {day:%Y-%m-%d}"
             raise QuotaExceeded(

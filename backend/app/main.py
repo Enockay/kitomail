@@ -74,6 +74,8 @@ def create_app() -> FastAPI:
     from app.modules.admin.router import public_router as plans_router
     from app.modules.admin.router import router as admin_router
     app.include_router(admin_router, prefix="/api/v1")
+    from app.modules.admin.email_api import router as admin_email_api_router
+    app.include_router(admin_email_api_router, prefix="/api/v1")
     app.include_router(plans_router, prefix="/api/v1")
     from app.modules.transactional.public_api import create_public_app
     from app.modules.transactional.router import router as email_api_router

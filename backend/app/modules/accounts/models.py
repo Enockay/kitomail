@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, String, UniqueConstraint, func
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Integer, String, UniqueConstraint, func
 from sqlalchemy.dialects.postgresql import CITEXT
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -33,6 +33,8 @@ class Account(Base, IdMixin, TimestampMixin):
     # Email API sending stopped by us (too many bounces or complaints). Staff resume it.
     api_paused_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     api_paused_reason: Mapped[str | None] = mapped_column(String(300))
+    # Set by KitoMail staff to give one customer a different Email API daily limit than their plan's.
+    api_daily_limit: Mapped[int | None] = mapped_column(Integer)
 
     __table_args__ = (CheckConstraint(_in("status", ACCOUNT_STATUSES), name="status"),)
 

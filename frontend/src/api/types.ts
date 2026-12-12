@@ -1366,6 +1366,159 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/email-api/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Overview */
+        get: operations["get_overview_api_v1_admin_email_api_overview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/email-api/accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Accounts */
+        get: operations["list_accounts_api_v1_admin_email_api_accounts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/email-api/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Messages */
+        get: operations["list_messages_api_v1_admin_email_api_messages_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/email-api/messages/{message_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Message */
+        get: operations["get_message_api_v1_admin_email_api_messages__message_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/email-api/keys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Keys */
+        get: operations["list_keys_api_v1_admin_email_api_keys_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/email-api/keys/{key_id}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Revoke */
+        post: operations["revoke_api_v1_admin_email_api_keys__key_id__revoke_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/email-api/accounts/{account_id}/pause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Pause Account */
+        post: operations["pause_account_api_v1_admin_email_api_accounts__account_id__pause_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/email-api/accounts/{account_id}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Resume Account */
+        post: operations["resume_account_api_v1_admin_email_api_accounts__account_id__resume_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/email-api/accounts/{account_id}/limit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Put Limit */
+        put: operations["put_limit_api_v1_admin_email_api_accounts__account_id__limit_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/plans": {
         parameters: {
             query?: never;
@@ -1635,6 +1788,47 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AccountApi */
+        AccountApi: {
+            /**
+             * Account Id
+             * Format: uuid
+             */
+            account_id: string;
+            /** Account Name */
+            account_name: string;
+            /** Plan Name */
+            plan_name: string | null;
+            /** Sent Today */
+            sent_today: number;
+            /** Daily Limit */
+            daily_limit: number;
+            /**
+             * Custom Limit
+             * @description Set by staff; null means the plan's limit applies.
+             */
+            custom_limit: number | null;
+            /** Recipients 7D */
+            recipients_7d: number;
+            /** Delivered 7D */
+            delivered_7d: number;
+            /** Bounced 7D */
+            bounced_7d: number;
+            /** Complained 7D */
+            complained_7d: number;
+            /** Bounce Rate */
+            bounce_rate: number;
+            /** Complaint Rate */
+            complaint_rate: number;
+            /** Keys */
+            keys: number;
+            /** Last Sent At */
+            last_sent_at: string | null;
+            /** Paused At */
+            paused_at: string | null;
+            /** Paused Reason */
+            paused_reason: string | null;
+        };
         /** AccountBrief */
         AccountBrief: {
             /**
@@ -1811,6 +2005,216 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+        };
+        /** AdminEmail */
+        AdminEmail: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Status
+             * @description scheduled: waiting for its send_at. queued: accepted, waiting to be handed to the mail server. sent: our mail server has it and is delivering it. failed: could not be sent. What happened to each recipient after that is in delivered, bounced, complained and the email's events. canceled: a scheduled email you canceled.
+             */
+            status: string;
+            /** From Email */
+            from_email: string;
+            /** From Name */
+            from_name: string | null;
+            /** To */
+            to: string[];
+            /** Cc */
+            cc: string[];
+            /** Bcc */
+            bcc: string[];
+            /** Reply To */
+            reply_to: string | null;
+            /** Subject */
+            subject: string;
+            /** Tags */
+            tags: string[];
+            /**
+             * Template
+             * @description The template it was sent with.
+             */
+            template?: string | null;
+            /**
+             * Scheduled At
+             * @description When it is (or was) due to go, if scheduled.
+             */
+            scheduled_at?: string | null;
+            /** Recipients */
+            recipients: number;
+            /** Size Bytes */
+            size_bytes: number;
+            /** Error */
+            error: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Sent At */
+            sent_at: string | null;
+            /**
+             * Delivered
+             * @description Recipients whose mail server accepted the email.
+             * @default 0
+             */
+            delivered: number;
+            /**
+             * Bounced
+             * @description Recipients whose mail server refused it.
+             * @default 0
+             */
+            bounced: number;
+            /**
+             * Complained
+             * @description Recipients who marked it as spam.
+             * @default 0
+             */
+            complained: number;
+            /**
+             * Suppressed
+             * @description Recipients left out: on your suppression list.
+             */
+            suppressed?: string[];
+            /** Api Key Id */
+            api_key_id?: string | null;
+            /** Account Name */
+            account_name: string;
+        };
+        /** AdminEmailDetail */
+        AdminEmailDetail: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Status
+             * @description scheduled: waiting for its send_at. queued: accepted, waiting to be handed to the mail server. sent: our mail server has it and is delivering it. failed: could not be sent. What happened to each recipient after that is in delivered, bounced, complained and the email's events. canceled: a scheduled email you canceled.
+             */
+            status: string;
+            /** From Email */
+            from_email: string;
+            /** From Name */
+            from_name: string | null;
+            /** To */
+            to: string[];
+            /** Cc */
+            cc: string[];
+            /** Bcc */
+            bcc: string[];
+            /** Reply To */
+            reply_to: string | null;
+            /** Subject */
+            subject: string;
+            /** Tags */
+            tags: string[];
+            /**
+             * Template
+             * @description The template it was sent with.
+             */
+            template?: string | null;
+            /**
+             * Scheduled At
+             * @description When it is (or was) due to go, if scheduled.
+             */
+            scheduled_at?: string | null;
+            /** Recipients */
+            recipients: number;
+            /** Size Bytes */
+            size_bytes: number;
+            /** Error */
+            error: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Sent At */
+            sent_at: string | null;
+            /**
+             * Delivered
+             * @description Recipients whose mail server accepted the email.
+             * @default 0
+             */
+            delivered: number;
+            /**
+             * Bounced
+             * @description Recipients whose mail server refused it.
+             * @default 0
+             */
+            bounced: number;
+            /**
+             * Complained
+             * @description Recipients who marked it as spam.
+             * @default 0
+             */
+            complained: number;
+            /**
+             * Suppressed
+             * @description Recipients left out: on your suppression list.
+             */
+            suppressed?: string[];
+            /** Api Key Id */
+            api_key_id?: string | null;
+            /**
+             * Events
+             * @description What happened to each recipient, oldest first.
+             */
+            events?: components["schemas"]["EventOut"][];
+            /** Account Name */
+            account_name: string;
+        };
+        /** AdminEmailList */
+        AdminEmailList: {
+            /** Items */
+            items: components["schemas"]["AdminEmail"][];
+            /** Total */
+            total: number;
+        };
+        /** AdminKey */
+        AdminKey: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Account Id
+             * Format: uuid
+             */
+            account_id: string;
+            /** Account Name */
+            account_name: string;
+            /** Name */
+            name: string;
+            /** Prefix */
+            prefix: string;
+            /** Allowed Ips */
+            allowed_ips: string[];
+            /** Created By Email */
+            created_by_email: string | null;
+            /** Last Used At */
+            last_used_at: string | null;
+            /** Last Used Ip */
+            last_used_ip: string | null;
+            /** Emails 7D */
+            emails_7d: number;
+            /** Recipients 7D */
+            recipients_7d: number;
+            /** Emails Total */
+            emails_total: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Revoked At */
+            revoked_at: string | null;
         };
         /** AdminLimits */
         AdminLimits: {
@@ -2231,6 +2635,50 @@ export interface components {
              */
             password?: string | null;
         };
+        /** ApiOverview */
+        ApiOverview: {
+            /** Emails Today */
+            emails_today: number;
+            /** Recipients Today */
+            recipients_today: number;
+            /** Queued */
+            queued: number;
+            /** Scheduled */
+            scheduled: number;
+            /**
+             * Stuck
+             * @description Queued for more than 15 minutes: the worker or mail server needs a look.
+             */
+            stuck: number;
+            /** Failed 24H */
+            failed_24h: number;
+            /** Recipients 7D */
+            recipients_7d: number;
+            /** Delivered 7D */
+            delivered_7d: number;
+            /** Bounced 7D */
+            bounced_7d: number;
+            /** Complained 7D */
+            complained_7d: number;
+            /** Bounce Rate */
+            bounce_rate: number;
+            /** Complaint Rate */
+            complaint_rate: number;
+            /** Max Bounce Rate */
+            max_bounce_rate: number;
+            /** Max Complaint Rate */
+            max_complaint_rate: number;
+            /** Active Keys */
+            active_keys: number;
+            /** Sending Accounts 7D */
+            sending_accounts_7d: number;
+            /** Paused Accounts */
+            paused_accounts: number;
+            /** Daily */
+            daily: components["schemas"]["DayPoint"][];
+            /** Top */
+            top: components["schemas"]["AccountApi"][];
+        };
         /** ApiPausedAccount */
         ApiPausedAccount: {
             /**
@@ -2448,6 +2896,22 @@ export interface components {
             day: string;
             /** Count */
             count: number;
+        };
+        /** DayPoint */
+        DayPoint: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Recipients */
+            recipients: number;
+            /** Delivered */
+            delivered: number;
+            /** Bounced */
+            bounced: number;
+            /** Complained */
+            complained: number;
         };
         /** DetectOut */
         DetectOut: {
@@ -2708,6 +3172,14 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** LimitIn */
+        LimitIn: {
+            /**
+             * Daily Limit
+             * @description Recipients a day for this account; null to use the plan's.
+             */
+            daily_limit?: number | null;
         };
         /** LinkCreated */
         LinkCreated: {
@@ -2982,6 +3454,11 @@ export interface components {
         PasswordOut: {
             /** Generated Password */
             generated_password?: string | null;
+        };
+        /** PauseIn */
+        PauseIn: {
+            /** Reason */
+            reason: string;
         };
         /** PausedMailbox */
         PausedMailbox: {
@@ -6590,6 +7067,306 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["AdminActivity"][];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_overview_api_v1_admin_email_api_overview_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiOverview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_accounts_api_v1_admin_email_api_accounts_get: {
+        parameters: {
+            query?: {
+                q?: string | null;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountApi"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_messages_api_v1_admin_email_api_messages_get: {
+        parameters: {
+            query?: {
+                account_id?: string | null;
+                status?: string | null;
+                q?: string | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminEmailList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_message_api_v1_admin_email_api_messages__message_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                message_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminEmailDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_keys_api_v1_admin_email_api_keys_get: {
+        parameters: {
+            query?: {
+                account_id?: string | null;
+                include_revoked?: boolean;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminKey"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    revoke_api_v1_admin_email_api_keys__key_id__revoke_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                key_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    pause_account_api_v1_admin_email_api_accounts__account_id__pause_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                account_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PauseIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    resume_account_api_v1_admin_email_api_accounts__account_id__resume_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                account_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_limit_api_v1_admin_email_api_accounts__account_id__limit_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                account_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LimitIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
