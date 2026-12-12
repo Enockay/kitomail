@@ -71,6 +71,8 @@ class ApiMessage(Base, IdMixin, AccountScopedMixin):
     complained: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     # Recipients left out because they are on the account's suppression list.
     suppressed: Mapped[list[str]] = mapped_column(JSONB, default=list, server_default="[]")
+    # Bought emails this one used (beyond the month's allowance); given back if it fails or is canceled.
+    credits_used: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
 
     __table_args__ = (
         CheckConstraint("status in ('scheduled','queued','sent','failed','canceled')", name="status"),

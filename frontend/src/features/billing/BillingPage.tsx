@@ -1,6 +1,6 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { type BillingPlan, billingApi, CHANNEL_LABEL, formatKes, formatUsd } from "@/api/billing";
+import { type BillingPlan, billingApi, CHANNEL_LABEL, formatKes, formatUsd, paymentLabel } from "@/api/billing";
 import { formatMb } from "@/api/account";
 import { errorMessage } from "@/api/client";
 import { InlineAlert } from "@/components/feedback/InlineAlert";
@@ -121,7 +121,7 @@ export function BillingPage() {
                 {b.payments.map((p) => (
                   <tr key={p.id} className="border-t border-border">
                     <td className="py-2.5">{formatDate(p.paid_at ?? p.created_at)}</td>
-                    <td>{p.plan_name}, {p.months === 1 ? "1 month" : `${p.months} months`}</td>
+                    <td>{paymentLabel(p)}</td>
                     <td className="font-semibold">{formatKes(p.amount_cents, p.currency)}</td>
                     <td>{p.channel ? CHANNEL_LABEL[p.channel] ?? p.channel : "—"}</td>
                     <td>

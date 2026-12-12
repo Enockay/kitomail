@@ -132,6 +132,8 @@ class AdminPayment(BaseModel):
     period_end: datetime | None
     error: str | None
     created_at: datetime
+    kind: str = "plan"
+    api_emails: int | None = None
 
 
 class AdminSubscription(BaseModel):
@@ -220,6 +222,7 @@ class AdminPlan(BaseModel):
     max_aliases: int
     storage_mb_per_mailbox: int
     outbound_per_day_per_mailbox: int
+    api_emails_per_month: int
     is_active: bool
     sort_order: int
     accounts: int
@@ -238,6 +241,7 @@ class PlanPatch(BaseModel):
     max_mailboxes: int | None = Field(None, ge=1, le=100_000)
     storage_mb_per_mailbox: int | None = Field(None, ge=100, le=1_000_000)
     outbound_per_day_per_mailbox: int | None = Field(None, ge=10, le=100_000)
+    api_emails_per_month: int | None = Field(None, ge=0, le=10_000_000)
     is_active: bool | None = None
 
 
@@ -282,7 +286,7 @@ class PublicPlan(BaseModel):
     max_domains: int
     max_mailboxes: int
     storage_mb_per_mailbox: int
-    api_emails_per_day: int
+    api_emails_per_month: int
 
 
 class PublicPlans(BaseModel):

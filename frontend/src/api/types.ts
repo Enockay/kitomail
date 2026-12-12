@@ -800,6 +800,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/billing/api-emails/checkout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Buy Emails
+         * @description Pay for more Email API emails: the amount in US dollars decides how many, at the current price.
+         */
+        post: operations["buy_emails_api_v1_billing_api_emails_checkout_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/billing/payments/{reference}": {
         parameters: {
             query?: never;
@@ -1519,6 +1539,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/email-api/accounts/{account_id}/credits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post Credits */
+        post: operations["post_credits_api_v1_admin_email_api_accounts__account_id__credits_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/email-api/pricing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Pricing Route */
+        get: operations["get_pricing_route_api_v1_admin_email_api_pricing_get"];
+        /** Put Pricing */
+        put: operations["put_pricing_api_v1_admin_email_api_pricing_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/plans": {
         parameters: {
             query?: never;
@@ -1799,15 +1854,17 @@ export interface components {
             account_name: string;
             /** Plan Name */
             plan_name: string | null;
-            /** Sent Today */
-            sent_today: number;
-            /** Daily Limit */
-            daily_limit: number;
+            /** Sent This Month */
+            sent_this_month: number;
+            /** Monthly Allowance */
+            monthly_allowance: number;
             /**
              * Custom Limit
-             * @description Set by staff; null means the plan's limit applies.
+             * @description Set by staff; null means the plan's monthly emails apply.
              */
             custom_limit: number | null;
+            /** Bought Emails */
+            bought_emails: number;
             /** Recipients 7D */
             recipients_7d: number;
             /** Delivered 7D */
@@ -2399,6 +2456,13 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /**
+             * Kind
+             * @default plan
+             */
+            kind: string;
+            /** Api Emails */
+            api_emails?: number | null;
         };
         /** AdminPlan */
         AdminPlan: {
@@ -2425,6 +2489,8 @@ export interface components {
             storage_mb_per_mailbox: number;
             /** Outbound Per Day Per Mailbox */
             outbound_per_day_per_mailbox: number;
+            /** Api Emails Per Month */
+            api_emails_per_month: number;
             /** Is Active */
             is_active: boolean;
             /** Sort Order */
@@ -2785,6 +2851,14 @@ export interface components {
             /** Outbound Per Day Per Mailbox */
             outbound_per_day_per_mailbox: number;
         };
+        /** BuyEmailsIn */
+        BuyEmailsIn: {
+            /**
+             * Amount Usd
+             * @description US dollars to spend, up to two decimals.
+             */
+            amount_usd: number;
+        };
         /** ChangePlanIn */
         ChangePlanIn: {
             /** Plan Code */
@@ -2860,6 +2934,16 @@ export interface components {
         ConnectionTestIn: {
             /** Domain */
             domain: string;
+        };
+        /** CreditsIn */
+        CreditsIn: {
+            /**
+             * Emails
+             * @description Emails to add; negative to take away.
+             */
+            emails: number;
+            /** Note */
+            note: string;
         };
         /** CustomerIn */
         CustomerIn: {
@@ -3176,10 +3260,10 @@ export interface components {
         /** LimitIn */
         LimitIn: {
             /**
-             * Daily Limit
-             * @description Recipients a day for this account; null to use the plan's.
+             * Monthly Limit
+             * @description Emails a month for this account; null to use the plan's.
              */
-            daily_limit?: number | null;
+            monthly_limit?: number | null;
         };
         /** LinkCreated */
         LinkCreated: {
@@ -3518,6 +3602,14 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /**
+             * Kind
+             * @description plan, or api_emails for Email API emails
+             * @default plan
+             */
+            kind: string;
+            /** Api Emails */
+            api_emails?: number | null;
         };
         /** PlanBrief */
         PlanBrief: {
@@ -3597,6 +3689,8 @@ export interface components {
             storage_mb_per_mailbox?: number | null;
             /** Outbound Per Day Per Mailbox */
             outbound_per_day_per_mailbox?: number | null;
+            /** Api Emails Per Month */
+            api_emails_per_month?: number | null;
             /** Is Active */
             is_active?: boolean | null;
         };
@@ -3606,6 +3700,24 @@ export interface components {
             show_prices: boolean;
             /** Plans */
             plans: components["schemas"]["AdminPlan"][];
+        };
+        /** PricingIn */
+        PricingIn: {
+            /** Price Per 1000 Usd */
+            price_per_1000_usd: number;
+        };
+        /** PricingOut */
+        PricingOut: {
+            /** Price Per 1000 Usd */
+            price_per_1000_usd: number;
+            /** Min Purchase Usd */
+            min_purchase_usd: number;
+            /** Max Purchase Usd */
+            max_purchase_usd: number;
+            /** Emails Sold 30D */
+            emails_sold_30d: number;
+            /** Revenue 30D Usd Cents */
+            revenue_30d_usd_cents: number;
         };
         /** ProviderFieldOut */
         ProviderFieldOut: {
@@ -3655,8 +3767,8 @@ export interface components {
             max_mailboxes: number;
             /** Storage Mb Per Mailbox */
             storage_mb_per_mailbox: number;
-            /** Api Emails Per Day */
-            api_emails_per_day: number;
+            /** Api Emails Per Month */
+            api_emails_per_month: number;
         };
         /** PublicPlans */
         PublicPlans: {
@@ -3932,20 +4044,40 @@ export interface components {
         /** Usage */
         Usage: {
             /**
-             * Sent Today
-             * @description Recipients counted today (UTC).
+             * Sent This Month
+             * @description Recipients counted this calendar month (UTC).
              */
-            sent_today: number;
+            sent_this_month: number;
             /**
-             * Daily Limit
-             * @description Your plan's daily limit.
+             * Monthly Allowance
+             * @description Emails your plan includes each month.
              */
-            daily_limit: number;
+            monthly_allowance: number;
+            /**
+             * Included Left
+             * @description Included emails left this month.
+             */
+            included_left: number;
+            /**
+             * Bought Emails
+             * @description Bought emails left. They never expire and are used after the month's.
+             */
+            bought_emails: number;
             /**
              * Resets At
              * Format: date-time
+             * @description When the included emails start again: the 1st of next month, UTC.
              */
             resets_at: string;
+            /**
+             * Price Per 1000 Usd
+             * @description What 1,000 more emails cost, in US dollars.
+             */
+            price_per_1000_usd: number;
+            /** Min Purchase Usd */
+            min_purchase_usd: number;
+            /** Max Purchase Usd */
+            max_purchase_usd: number;
             /**
              * Paused
              * @description True when we stopped API sending for too many bounces or complaints.
@@ -5882,6 +6014,42 @@ export interface operations {
             };
         };
     };
+    buy_emails_api_v1_billing_api_emails_checkout_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-account-id"?: string | null;
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BuyEmailsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckoutOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_payment_api_v1_billing_payments__reference__get: {
         parameters: {
             query?: never;
@@ -7367,6 +7535,107 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_credits_api_v1_admin_email_api_accounts__account_id__credits_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                account_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreditsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_pricing_route_api_v1_admin_email_api_pricing_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PricingOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_pricing_api_v1_admin_email_api_pricing_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PricingIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PricingOut"];
+                };
             };
             /** @description Validation Error */
             422: {

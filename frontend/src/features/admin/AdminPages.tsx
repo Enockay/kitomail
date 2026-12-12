@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { adminApi, COUNTRIES, countryName, describeActivity, methodLabel, type AdminAccountRow, type AdminPlan, type PlanPatch } from "@/api/admin";
-import { formatKes } from "@/api/billing";
+import { formatKes, paymentLabel } from "@/api/billing";
 import { errorMessage } from "@/api/client";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Avatar } from "@/components/ui/Avatar";
@@ -178,7 +178,7 @@ export function AdminOverviewPage() {
                 {o.recent_payments.map((p) => (
                   <tr key={p.id}>
                     <td className="py-2.5"><Link to={`/admin/customers/${p.account_id}`} className="font-bold text-text no-underline hover:text-primary">{p.account_name}</Link></td>
-                    <td>{p.plan_name}, {p.months} mo</td>
+                    <td>{paymentLabel(p)}</td>
                     <td className="font-semibold">{formatKes(p.amount_cents, p.currency)}</td>
                     <td className="text-muted">{methodLabel(p)}</td>
                     <td><PaymentChip status={p.status} /></td>
@@ -405,7 +405,7 @@ function PlanRow({ plan }: { plan: AdminPlan }) {
   const init = () => ({
     name: plan.name, price: String(plan.price_kes_cents / 100), usd: String(plan.price_usd_cents / 100), domains: String(plan.max_domains),
     mailboxes: String(plan.max_mailboxes), storage: String(plan.storage_mb_per_mailbox / 1024),
-    daily: String(plan.outbound_per_day_per_mailbox),
+    daily: String(plan.outbound_per_day_per_mailbox), api: String(plan.api_emails_per_month),
   });
   const [f, setF] = useState(init);
   useEffect(() => setF(init()), [plan]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -439,7 +439,7 @@ function PlanRow({ plan }: { plan: AdminPlan }) {
           {plan.is_active ? "Stop selling" : "Sell again"}
         </Button>
       )}>
-      <div className="grid gap-3 sm:grid-cols-4 xl:grid-cols-7">
+      <div className="grid gap-3 sm:grid-cols-4 xl:grid-cols-8">
         {input("name", "Name")}
         {input("usd", "Price a month", { suffix: "USD", disabled: isTrial })}
         {input("price", "Charged in", { suffix: "KES", disabled: isTrial })}
@@ -447,12 +447,13 @@ function PlanRow({ plan }: { plan: AdminPlan }) {
         {input("mailboxes", "Mailboxes")}
         {input("storage", "Storage each", { suffix: "GB" })}
         {input("daily", "Emails a day each")}
+        {input("api", "API emails a month")}
       </div>
       <div className="mt-4 flex flex-wrap items-center gap-3">
         <Button disabled={!dirty} loading={save.isPending} onClick={() => save.mutate({
           name: f.name.trim(), price_kes: isTrial ? undefined : Number(f.price), price_usd: isTrial ? undefined : Number(f.usd), max_domains: Number(f.domains),
           max_mailboxes: Number(f.mailboxes), storage_mb_per_mailbox: Math.round(Number(f.storage) * 1024),
-          outbound_per_day_per_mailbox: Number(f.daily),
+          outbound_per_day_per_mailbox: Number(f.daily), api_emails_per_month: Number(f.api),
         })}>Save {plan.name}</Button>
         {dirty && <Button variant="ghost" onClick={() => setF(init())}>Undo</Button>}
         {save.isError && <span className="text-[14px] text-danger">{errorMessage(save.error)}</span>}
@@ -511,7 +512,7 @@ export function AdminPaymentsPage() {
     },
   });
   const items = list.data ?? [];
-  const received = items.filter((p) => p.status === "success").reduce((n, p) => n + p.amount_cents, 0);
+  const received = items.filter((p) => p.status === "success" && p.currency === "KES").reduce((n, p) => n + p.amount_cents, 0);
   return (
     <>
       <PageHeader title="Payments" subtitle={status === "" ? `${formatKes(received)} received in the last ${items.length} payments` : " "}
@@ -532,7 +533,7 @@ export function AdminPaymentsPage() {
                     <tr key={p.id}>
                       <td className="py-3 pr-3">{formatDate(p.paid_at ?? p.created_at)}</td>
                       <td><Link to={`/admin/customers/${p.account_id}`} className="font-semibold text-text no-underline hover:text-primary">{p.account_name}</Link></td>
-                      <td>{p.plan_name}, {p.months} mo</td>
+                      <td>{paymentLabel(p)}</td>
                       <td className="font-semibold">{formatKes(p.amount_cents, p.currency)}</td>
                       <td className="text-muted">{methodLabel(p)}</td>
                       <td><PaymentChip status={p.status} />{p.error && <div className="max-w-[220px] truncate text-[12px] text-danger" title={p.error}>{p.error}</div>}</td>
@@ -554,7 +555,7 @@ export function AdminPaymentsPage() {
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-bold">{p.account_name}</span><PaymentChip status={p.status} />
                   </div>
-                  <div className="text-[13.5px] text-muted">{formatKes(p.amount_cents)} · {p.plan_name} · {formatDate(p.paid_at ?? p.created_at)}</div>
+                  <div className="text-[13.5px] text-muted">{formatKes(p.amount_cents, p.currency)} · {paymentLabel(p)} · {formatDate(p.paid_at ?? p.created_at)}</div>
                 </MobileItem>
               ))}
             </MobileList>

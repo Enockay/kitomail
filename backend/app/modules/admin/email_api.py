@@ -14,16 +14,18 @@ from sqlalchemy.orm import InstrumentedAttribute
 from sqlalchemy.sql.elements import ColumnElement, Label
 
 from app.core.deps import DB, PlatformAdmin
-from app.core.errors import NotFound
+from app.core.errors import AppError, NotFound
 from app.core.time import utcnow
 from app.modules.accounts.models import Account
+from app.modules.admin.models import Setting
 from app.modules.audit.service import Actor, record
 from app.modules.auth.models import User
-from app.modules.billing.models import Plan
+from app.modules.billing.models import Payment, Plan
 from app.modules.outbox.service import publish
 from app.modules.transactional import events
 from app.modules.transactional import service as api
 from app.modules.transactional.models import ApiEvent, ApiKey, ApiMessage
+from app.modules.transactional.pricing import CURRENCY, SETTING_PRICE, get_pricing
 from app.modules.transactional.schemas import EmailDetail, EmailOut, EventOut
 from app.modules.transactional.tracking import MAX_BOUNCE_RATE, MAX_COMPLAINT_RATE
 
@@ -46,9 +48,10 @@ class AccountApi(BaseModel):
     account_id: uuid.UUID
     account_name: str
     plan_name: str | None
-    sent_today: int
-    daily_limit: int
-    custom_limit: int | None = Field(description="Set by staff; null means the plan's limit applies.")
+    sent_this_month: int
+    monthly_allowance: int
+    custom_limit: int | None = Field(description="Set by staff; null means the plan's monthly emails apply.")
+    bought_emails: int
     recipients_7d: int
     delivered_7d: int
     bounced_7d: int
@@ -118,8 +121,25 @@ class PauseIn(BaseModel):
 
 
 class LimitIn(BaseModel):
-    daily_limit: int | None = Field(None, ge=0, le=1_000_000,
-                                    description="Recipients a day for this account; null to use the plan's.")
+    monthly_limit: int | None = Field(None, ge=0, le=10_000_000,
+                                      description="Emails a month for this account; null to use the plan's.")
+
+
+class CreditsIn(BaseModel):
+    emails: int = Field(ge=-10_000_000, le=10_000_000, description="Emails to add; negative to take away.")
+    note: str = Field(min_length=3, max_length=300)
+
+
+class PricingOut(BaseModel):
+    price_per_1000_usd: float
+    min_purchase_usd: int
+    max_purchase_usd: int
+    emails_sold_30d: int
+    revenue_30d_usd_cents: int
+
+
+class PricingIn(BaseModel):
+    price_per_1000_usd: float = Field(gt=0, le=1_000)
 
 
 # ---- Queries --------------------------------------------------------------------------------------------
@@ -132,18 +152,18 @@ async def _accounts(db: AsyncSession, ids: list[uuid.UUID] | None = None, limit:
                     q: str | None = None) -> list[AccountApi]:
     """Accounts that use the API (a key or an email), busiest over the last 7 days first."""
     now = utcnow()
-    since, today = now - timedelta(days=7), api.day_start(now)
+    since, month = now - timedelta(days=7), api.month_start(now)
     when = func.coalesce(ApiMessage.scheduled_at, ApiMessage.created_at)
     live = ApiMessage.status.not_in(("failed", "canceled"))
     def total(cond: ColumnElement[bool], col: InstrumentedAttribute[int], label: str) -> Label[int]:
         return func.coalesce(func.sum(case((cond, col))), 0).label(label)
 
     recent = ApiMessage.created_at >= since
-    due_today = (when >= today) & (when < today + timedelta(days=1)) & live
+    this_month = (when >= month) & (when < api.next_month(month)) & live
     stats = (select(ApiMessage.account_id.label("aid"),
                     total(recent, ApiMessage.recipients, "r7"), total(recent, ApiMessage.delivered, "d7"),
                     total(recent, ApiMessage.bounced, "b7"), total(recent, ApiMessage.complained, "c7"),
-                    total(due_today, ApiMessage.recipients, "today"),
+                    total(this_month, ApiMessage.recipients, "month"),
                     func.max(ApiMessage.sent_at).label("last"))
              .group_by(ApiMessage.account_id).subquery())
     keys = (select(ApiKey.account_id.label("aid"), func.count().label("n"))
@@ -152,7 +172,7 @@ async def _accounts(db: AsyncSession, ids: list[uuid.UUID] | None = None, limit:
             .outerjoin(Plan, Plan.id == Account.plan_id)
             .outerjoin(stats, stats.c.aid == Account.id).outerjoin(keys, keys.c.aid == Account.id)
             .where(or_(stats.c.aid.is_not(None), keys.c.aid.is_not(None), Account.api_paused_at.is_not(None),
-                       Account.api_daily_limit.is_not(None))))
+                       Account.api_monthly_limit.is_not(None), Account.api_credits > 0)))
     if ids is not None:
         stmt = stmt.where(Account.id.in_(ids))
     if q:
@@ -166,9 +186,10 @@ async def _accounts(db: AsyncSession, ids: list[uuid.UUID] | None = None, limit:
         r7, d7, b7, c7 = (int(row.r7 or 0), int(row.d7 or 0), int(row.b7 or 0), int(row.c7 or 0))
         out.append(AccountApi(
             account_id=a.id, account_name=a.name, plan_name=plan.name if plan else None,
-            sent_today=int(row.today or 0),
-            daily_limit=api.daily_limit(a, plan) if plan else (a.api_daily_limit or 0),
-            custom_limit=a.api_daily_limit, recipients_7d=r7, delivered_7d=d7, bounced_7d=b7, complained_7d=c7,
+            sent_this_month=int(row.month or 0),
+            monthly_allowance=api.monthly_allowance(a, plan) if plan else (a.api_monthly_limit or 0),
+            custom_limit=a.api_monthly_limit, bought_emails=a.api_credits,
+            recipients_7d=r7, delivered_7d=d7, bounced_7d=b7, complained_7d=c7,
             bounce_rate=_rate(b7, r7), complaint_rate=_rate(c7, r7), keys=int(row.n or 0), last_sent_at=row.last,
             paused_at=a.api_paused_at, paused_reason=a.api_paused_reason))
     return out
@@ -293,10 +314,46 @@ async def pause(db: AsyncSession, account_id: uuid.UUID, reason: str, actor: Act
 
 async def set_limit(db: AsyncSession, account_id: uuid.UUID, limit: int | None, actor: Actor) -> None:
     a = await _account(db, account_id)
-    if a.api_daily_limit == limit:
+    if a.api_monthly_limit == limit:
         return
-    before, a.api_daily_limit = a.api_daily_limit, limit
+    before, a.api_monthly_limit = a.api_monthly_limit, limit
     await record(db, actor, "admin.api_limit", "account", a.id, {"from": before, "to": limit})
+
+
+async def add_credits(db: AsyncSession, account_id: uuid.UUID, emails: int, note: str, actor: Actor) -> None:
+    """Give (or take back) bought emails by hand: a goodwill gift, or a payment taken outside Paystack."""
+    a = await db.scalar(select(Account).where(Account.id == account_id).with_for_update())
+    if a is None:
+        raise NotFound("Account not found.")
+    if a.api_credits + emails < 0:
+        raise AppError(f"This account has only {a.api_credits:,} bought emails to take away.",
+                       {"field": "emails", "bought_emails": a.api_credits})
+    a.api_credits += emails
+    await record(db, actor, "admin.api_credits", "account", a.id,
+                 {"emails": emails, "balance": a.api_credits, "note": note.strip()})
+
+
+async def pricing(db: AsyncSession) -> PricingOut:
+    p = await get_pricing(db)
+    since = utcnow() - timedelta(days=30)
+    sold, revenue = (await db.execute(select(func.coalesce(func.sum(Payment.api_emails), 0),
+                                             func.coalesce(func.sum(Payment.amount_cents), 0))
+                                      .where(Payment.kind == "api_emails", Payment.status == "success",
+                                             Payment.currency == CURRENCY, Payment.paid_at >= since))).one()
+    return PricingOut(price_per_1000_usd=p.price_per_1000_usd, min_purchase_usd=p.min_usd,
+                      max_purchase_usd=p.max_usd, emails_sold_30d=int(sold), revenue_30d_usd_cents=int(revenue))
+
+
+async def set_pricing(db: AsyncSession, price: float, actor: Actor) -> PricingOut:
+    before = (await get_pricing(db)).price_per_1000_usd
+    setting = await db.get(Setting, SETTING_PRICE)
+    if setting is None:
+        db.add(Setting(key=SETTING_PRICE, value=price, updated_by=actor.id))
+    else:
+        setting.value, setting.updated_by, setting.updated_at = price, actor.id, utcnow()
+    await record(db, actor, "admin.api_price", None, None, {"from": before, "to": price})
+    await db.flush()
+    return await pricing(db)
 
 
 # ---- Routes ---------------------------------------------------------------------------------------------
@@ -359,5 +416,22 @@ async def resume_account(account_id: uuid.UUID, request: Request, ctx: PlatformA
 
 @router.put("/accounts/{account_id}/limit", status_code=204)
 async def put_limit(account_id: uuid.UUID, body: LimitIn, request: Request, ctx: PlatformAdmin, db: DB) -> Response:
-    await set_limit(db, account_id, body.daily_limit, _on(ctx, request, account_id))
+    await set_limit(db, account_id, body.monthly_limit, _on(ctx, request, account_id))
     return Response(status_code=204)
+
+
+@router.post("/accounts/{account_id}/credits", status_code=204)
+async def post_credits(account_id: uuid.UUID, body: CreditsIn, request: Request, ctx: PlatformAdmin,
+                       db: DB) -> Response:
+    await add_credits(db, account_id, body.emails, body.note, _on(ctx, request, account_id))
+    return Response(status_code=204)
+
+
+@router.get("/pricing", response_model=PricingOut)
+async def get_pricing_route(ctx: PlatformAdmin, db: DB) -> PricingOut:
+    return await pricing(db)
+
+
+@router.put("/pricing", response_model=PricingOut)
+async def put_pricing(body: PricingIn, request: Request, ctx: PlatformAdmin, db: DB) -> PricingOut:
+    return await set_pricing(db, body.price_per_1000_usd, ctx.actor(request))

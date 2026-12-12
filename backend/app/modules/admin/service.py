@@ -52,7 +52,8 @@ async def overview(db: AsyncSession) -> s.AdminOverview:
 
     async def revenue(start: datetime, end: datetime) -> int:
         return int(await db.scalar(select(func.coalesce(func.sum(Payment.amount_cents), 0)).where(
-            Payment.status == "success", Payment.paid_at >= start, Payment.paid_at < end)) or 0)
+            Payment.status == "success", Payment.currency == "KES", Payment.paid_at >= start,
+            Payment.paid_at < end)) or 0)
 
     paid_until = (select(Subscription.account_id, func.max(Subscription.period_end).label("end"))
                   .group_by(Subscription.account_id).subquery())
@@ -88,7 +89,8 @@ async def overview(db: AsyncSession) -> s.AdminOverview:
         trials_ending_soon=len(trials_soon_rows),
         mrr_kes_cents=mrr,
         revenue_total_cents=int(await db.scalar(select(func.coalesce(func.sum(Payment.amount_cents), 0))
-                                                .where(Payment.status == "success")) or 0),
+                                                .where(Payment.status == "success",
+                                                       Payment.currency == "KES")) or 0),
         storage_used_mb=int(await db.scalar(select(func.coalesce(func.sum(Mailbox.used_mb), 0))
                                             .where(Mailbox.deleted_at.is_(None))) or 0),
         domains_by_status=domains_by_status,
@@ -119,7 +121,8 @@ async def _revenue_monthly(db: AsyncSession, now: datetime, months: int = 6) -> 
     since = _month_start(now - timedelta(days=31 * (months - 1)))
     rows = {m: (int(a), int(n)) for m, a, n in (await db.execute(
         select(month, func.sum(Payment.amount_cents), func.count()).where(
-            Payment.status == "success", Payment.paid_at >= since).group_by(month))).all()}
+            Payment.status == "success", Payment.currency == "KES", Payment.paid_at >= since)
+        .group_by(month))).all()}
     out: list[s.MonthAmount] = []
     y, m = now.year, now.month
     keys = []
@@ -212,7 +215,8 @@ def _payment(p: Payment, plan_name: str, account_name: str) -> s.AdminPayment:
     return s.AdminPayment(id=p.id, account_id=p.account_id, account_name=account_name, reference=p.reference,
                           plan_name=plan_name, months=p.months, amount_cents=p.amount_cents, currency=p.currency,
                           provider=p.provider, status=p.status, channel=p.channel, paid_at=p.paid_at,
-                          period_end=p.period_end, error=p.error, created_at=p.created_at)
+                          period_end=p.period_end, error=p.error, created_at=p.created_at, kind=p.kind,
+                          api_emails=p.api_emails)
 
 
 async def account_detail(db: AsyncSession, account_id: uuid.UUID) -> s.AdminAccountDetail:
@@ -235,7 +239,7 @@ async def account_detail(db: AsyncSession, account_id: uuid.UUID) -> s.AdminAcco
                              .where(Payment.account_id == account_id)
                              .order_by(Payment.created_at.desc()).limit(50))).all()
     revenue, paid_count = (await db.execute(select(func.coalesce(func.sum(Payment.amount_cents), 0), func.count())
-                                            .where(Payment.account_id == account_id,
+                                            .where(Payment.account_id == account_id, Payment.currency == "KES",
                                                    Payment.status == "success"))).one()
     notes = (await db.execute(select(AdminNote, User.email).outerjoin(User, User.id == AdminNote.author_id)
                               .where(AdminNote.account_id == account_id)
@@ -593,7 +597,8 @@ async def plans(db: AsyncSession) -> s.PlansOut:
                     price_usd_cents=p.price_usd_cents,
                     max_domains=p.max_domains, max_mailboxes=p.max_mailboxes, max_aliases=p.max_aliases,
                     storage_mb_per_mailbox=p.storage_mb_per_mailbox,
-                    outbound_per_day_per_mailbox=p.outbound_per_day_per_mailbox, is_active=p.is_active,
+                    outbound_per_day_per_mailbox=p.outbound_per_day_per_mailbox,
+                    api_emails_per_month=p.api_emails_per_month, is_active=p.is_active,
                     sort_order=p.sort_order, accounts=counts.get(p.id, 0)) for p in rows])
 
 
@@ -639,7 +644,7 @@ async def public_plans(db: AsyncSession) -> s.PublicPlans:
                      price_usd_cents=p.price_usd_cents if show else None,
                      max_domains=p.max_domains, max_mailboxes=p.max_mailboxes,
                      storage_mb_per_mailbox=p.storage_mb_per_mailbox,
-                     api_emails_per_day=p.api_emails_per_day) for p in rows])
+                     api_emails_per_month=p.api_emails_per_month) for p in rows])
 
 
 # --- Payments, paused mailboxes, activity -----------------------------------------------------------

@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { adminApi, type AccountApi, type AdminEmail, type AdminKey } from "@/api/admin";
+import { formatKes } from "@/api/billing";
 import { errorMessage } from "@/api/client";
 import { InlineAlert } from "@/components/feedback/InlineAlert";
 import { StatusChip, type Tone } from "@/components/feedback/StatusChip";
@@ -108,6 +109,7 @@ function Overview({ onAccount }: { onAccount: (id: string) => void }) {
         <Kpi label="Paused accounts" value={<span className={o.paused_accounts ? "text-danger" : ""}>{n(o.paused_accounts)}</span>}
           note={o.paused_accounts ? "See the Accounts tab" : "None"} />
       </div>
+      <PricingCard />
       <Card title="Busiest accounts" subtitle="Last 7 days. Click one to see its emails.">
         {o.top.length === 0 ? <EmptyState title="No API sending yet" body="Accounts appear here once they create a key or send." /> : (
           <AccountTable rows={o.top} onRow={(a) => onAccount(a.account_id)} />
@@ -117,18 +119,57 @@ function Overview({ onAccount }: { onAccount: (id: string) => void }) {
   );
 }
 
+function PricingCard() {
+  const qc = useQueryClient();
+  const q = useQuery({ queryKey: [...KEY, "pricing"], queryFn: adminApi.emailApi.pricing });
+  const [price, setPrice] = useState("");
+  const save = useMutation({
+    mutationFn: () => adminApi.emailApi.setPricing(Number(price)),
+    onSuccess: (data) => { qc.setQueryData([...KEY, "pricing"], data); setPrice(""); },
+  });
+  const p = q.data;
+  if (!p) return null;
+  const next = Number(price);
+  const valid = price !== "" && next > 0 && next <= 1000 && next !== p.price_per_1000_usd;
+  return (
+    <Card title="Price of extra emails" subtitle="What customers pay, in US dollars by card, for emails beyond their plan's monthly ones. They type an amount and get emails at this price; bought emails never expire.">
+      <div className="grid gap-6 sm:grid-cols-[1fr_1fr_minmax(0,320px)]">
+        <div>
+          <div className="text-[13px] font-semibold text-muted">Now</div>
+          <div className="text-[26px] font-extrabold tracking-[-0.02em]">{formatKes(Math.round(p.price_per_1000_usd * 100), "USD")}</div>
+          <div className="text-[13px] text-muted">per 1,000 emails · buys from {formatKes(p.min_purchase_usd * 100, "USD")}</div>
+        </div>
+        <div>
+          <div className="text-[13px] font-semibold text-muted">Sold, last 30 days</div>
+          <div className="text-[26px] font-extrabold tracking-[-0.02em]">{n(p.emails_sold_30d)}</div>
+          <div className="text-[13px] text-muted">emails · {formatKes(p.revenue_30d_usd_cents, "USD")}</div>
+        </div>
+        <form className="flex items-end gap-2" onSubmit={(e) => { e.preventDefault(); if (valid) save.mutate(); }}>
+          <div className="flex-1">
+            <Field label="New price per 1,000 (US$)" name="price" type="number" min={0.01} step="0.01" inputMode="decimal"
+              value={price} onChange={(e) => setPrice(e.target.value)} placeholder={String(p.price_per_1000_usd)} />
+          </div>
+          <Button type="submit" disabled={!valid} loading={save.isPending}>Save</Button>
+        </form>
+      </div>
+      {save.isError && <InlineAlert>{errorMessage(save.error)}</InlineAlert>}
+      <p className="mb-0 mt-3 text-[13px] text-muted">A new price applies to payments started after you save. Payments already open keep the emails they were promised.</p>
+    </Card>
+  );
+}
+
 function Health({ a }: { a: AccountApi }) {
   if (a.paused_at) return <StatusChip tone="danger" label="Paused" />;
   if (a.bounce_rate >= 0.05 || a.complaint_rate >= 0.0025) return <StatusChip tone="warn" label="Watch" />;
   return <StatusChip tone="ok" label="Healthy" />;
 }
 
-function Today({ a }: { a: AccountApi }) {
-  const full = a.daily_limit > 0 && a.sent_today / a.daily_limit >= 0.9;
+function Month({ a }: { a: AccountApi }) {
+  const full = a.monthly_allowance > 0 && a.sent_this_month / a.monthly_allowance >= 0.9;
   return (
     <span className="tabular-nums">
-      <span className={full ? "font-bold text-danger" : ""}>{n(a.sent_today)}</span>
-      <span className="text-muted"> / {n(a.daily_limit)}</span>
+      <span className={full ? "font-bold text-danger" : ""}>{n(a.sent_this_month)}</span>
+      <span className="text-muted"> / {n(a.monthly_allowance)}</span>
       {a.custom_limit !== null && <span className="ml-1 rounded bg-info-soft px-1.5 py-0.5 text-[11.5px] font-bold text-info" title="Set by staff">custom</span>}
     </span>
   );
@@ -140,8 +181,8 @@ function AccountTable({ rows, onRow, actions }:
     <>
       <div className="hidden overflow-x-auto sm:block">
         <table className="data-table">
-          <thead><tr><th>Account</th><th>Health</th><th>Today / limit</th><th className="text-right">7 days</th>
-            <th className="text-right">Bounced</th><th className="text-right">Spam</th><th className="text-right">Keys</th><th className="pl-6">Last sent</th>
+          <thead><tr><th>Account</th><th>Health</th><th>This month</th><th className="pl-4 text-right">Bought left</th><th className="pl-4 text-right">7 days</th>
+            <th className="pl-4 text-right">Bounced</th><th className="pl-4 text-right">Spam</th><th className="pl-4 text-right">Keys</th><th className="pl-6">Last sent</th>
             {actions && <th />}</tr></thead>
           <tbody>
             {rows.map((a) => (
@@ -152,11 +193,12 @@ function AccountTable({ rows, onRow, actions }:
                   <div className="text-[13px] text-muted">{a.plan_name ?? "No plan"}</div>
                 </td>
                 <td><Health a={a} /></td>
-                <td><Today a={a} /></td>
-                <td className="text-right tabular-nums">{n(a.recipients_7d)}</td>
-                <td className={`text-right tabular-nums ${a.bounce_rate >= 0.05 ? "font-bold text-danger" : ""}`}>{pct(a.bounce_rate)}</td>
-                <td className={`text-right tabular-nums ${a.complaint_rate >= 0.0025 ? "font-bold text-danger" : ""}`}>{pct(a.complaint_rate)}</td>
-                <td className="text-right tabular-nums">{a.keys}</td>
+                <td className="whitespace-nowrap"><Month a={a} /></td>
+                <td className="pl-4 text-right tabular-nums">{n(a.bought_emails)}</td>
+                <td className="pl-4 text-right tabular-nums">{n(a.recipients_7d)}</td>
+                <td className={`pl-4 text-right tabular-nums ${a.bounce_rate >= 0.05 ? "font-bold text-danger" : ""}`}>{pct(a.bounce_rate)}</td>
+                <td className={`pl-4 text-right tabular-nums ${a.complaint_rate >= 0.0025 ? "font-bold text-danger" : ""}`}>{pct(a.complaint_rate)}</td>
+                <td className="pl-4 text-right tabular-nums">{a.keys}</td>
                 <td className="whitespace-nowrap pl-6 text-muted">{a.last_sent_at ? timeAgo(a.last_sent_at) : "Never"}</td>
                 {actions && <td className="whitespace-nowrap text-right" onClick={(e) => e.stopPropagation()}>{actions(a)}</td>}
               </tr>
@@ -172,7 +214,7 @@ function AccountTable({ rows, onRow, actions }:
                 <span className="font-bold">{a.account_name}</span>
                 <Health a={a} />
               </div>
-              <div className="text-[13.5px] text-muted">Today <Today a={a} /> · 7 days {n(a.recipients_7d)}</div>
+              <div className="text-[13.5px] text-muted">This month <Month a={a} /> · {n(a.bought_emails)} bought left</div>
               <div className="text-[13px] text-muted">Bounced {pct(a.bounce_rate)} · spam {pct(a.complaint_rate)} · {a.keys} keys</div>
             </button>
             {actions && <div className="mt-2 flex flex-wrap gap-2">{actions(a)}</div>}
@@ -192,6 +234,9 @@ function Accounts({ onOpen }: { onOpen: (tab: Tab, id: string) => void }) {
   const list = useQuery({ queryKey: [...KEY, "accounts", term], queryFn: () => adminApi.emailApi.accounts(term), placeholderData: (p) => p });
   const [limitFor, setLimitFor] = useState<AccountApi | null>(null);
   const [pauseFor, setPauseFor] = useState<AccountApi | null>(null);
+  const [creditsFor, setCreditsFor] = useState<AccountApi | null>(null);
+  const [manage, setManage] = useState<AccountApi | null>(null);
+  const then = (f: (a: AccountApi) => void) => () => { const a = manage!; setManage(null); f(a); };
   const resume = useMutation({
     mutationFn: adminApi.emailApi.resume,
     onSuccess: () => { void qc.invalidateQueries({ queryKey: KEY }); void qc.invalidateQueries({ queryKey: ["admin", "api-paused"] }); },
@@ -212,13 +257,7 @@ function Accounts({ onOpen }: { onOpen: (tab: Tab, id: string) => void }) {
         <EmptyState title="No accounts found" body={term ? "Try another search." : "No customer has used the Email API yet."} />
       ) : (
         <AccountTable rows={rows} onRow={(a) => onOpen("emails", a.account_id)} actions={(a) => (
-          <div className="inline-flex flex-wrap justify-end gap-2">
-            <Button variant="secondary" onClick={() => setLimitFor(a)}>Limit</Button>
-            <Button variant="secondary" onClick={() => onOpen("keys", a.account_id)}>Keys</Button>
-            {a.paused_at
-              ? <Button variant="soft" loading={resume.isPending && resume.variables === a.account_id} onClick={() => resume.mutate(a.account_id)}>Resume</Button>
-              : <Button variant="danger-outline" onClick={() => setPauseFor(a)}>Pause</Button>}
-          </div>
+          <Button variant="secondary" onClick={() => setManage(a)}>Manage</Button>
         )} />
       )}
       {rows.some((a) => a.paused_at) && (
@@ -230,6 +269,26 @@ function Accounts({ onOpen }: { onOpen: (tab: Tab, id: string) => void }) {
       )}
       <LimitDialog account={limitFor} onClose={() => setLimitFor(null)} />
       <PauseDialog account={pauseFor} onClose={() => setPauseFor(null)} />
+      <CreditsDialog account={creditsFor} onClose={() => setCreditsFor(null)} />
+      {manage && (
+        <Dialog open onClose={() => setManage(null)} title={manage.account_name}>
+          <dl className="m-0 mb-4 grid grid-cols-2 gap-x-4 gap-y-2 text-[14px]">
+            <dt className="text-muted">This month</dt><dd className="m-0"><Month a={manage} /></dd>
+            <dt className="text-muted">Bought emails left</dt><dd className="m-0 tabular-nums">{n(manage.bought_emails)}</dd>
+            <dt className="text-muted">Last 7 days</dt><dd className="m-0">{n(manage.recipients_7d)} · {pct(manage.bounce_rate)} bounced · {pct(manage.complaint_rate)} spam</dd>
+            {manage.paused_at && <><dt className="text-muted">Paused</dt><dd className="m-0 text-danger">{manage.paused_reason}</dd></>}
+          </dl>
+          <div className="flex flex-col gap-2">
+            <Button variant="secondary" onClick={then(setCreditsFor)}>Add or take back bought emails</Button>
+            <Button variant="secondary" onClick={then(setLimitFor)}>Change included emails a month</Button>
+            <Button variant="secondary" onClick={then((a) => onOpen("emails", a.account_id))}>See their emails</Button>
+            <Button variant="secondary" onClick={then((a) => onOpen("keys", a.account_id))}>See their API keys</Button>
+            {manage.paused_at
+              ? <Button variant="soft" loading={resume.isPending} onClick={then((a) => resume.mutate(a.account_id))}>Resume API sending</Button>
+              : <Button variant="danger-outline" onClick={then(setPauseFor)}>Pause API sending</Button>}
+          </div>
+        </Dialog>
+      )}
     </Card>
   );
 }
@@ -247,28 +306,72 @@ function LimitDialog({ account, onClose }: { account: AccountApi | null; onClose
     onSuccess: () => { void qc.invalidateQueries({ queryKey: KEY }); onClose(); },
   });
   if (!account) return null;
-  const planLimit = account.custom_limit === null ? account.daily_limit : null;
+  const planLimit = account.custom_limit === null ? account.monthly_allowance : null;
   const submit = (e: FormEvent) => {
     e.preventDefault();
     save.mutate(value.trim() === "" ? null : Number(value));
   };
   return (
-    <Dialog open onClose={onClose} title={`Daily limit for ${account.account_name}`}>
+    <Dialog open onClose={onClose} title={`Monthly emails for ${account.account_name}`}>
       <form onSubmit={submit} className="flex flex-col gap-4">
         <p className="m-0 text-[14.5px] text-muted">
-          Recipients this account may send through the API each day (UTC). Leave it empty to use the plan's limit
-          {planLimit !== null ? ` (${n(planLimit)} now)` : ""}. Set 0 to stop new sends without pausing.
+          Emails this account gets free each calendar month, before its bought emails are used. Leave it empty to use
+          the plan's{planLimit !== null ? ` (${n(planLimit)} now)` : ""}.
         </p>
-        <Field label="Recipients a day" name="daily_limit" type="number" min={0} max={1000000} inputMode="numeric"
-          value={value} onChange={(e) => setValue(e.target.value)} placeholder="Plan's limit" />
+        <Field label="Included emails a month" name="monthly_limit" type="number" min={0} max={10000000} inputMode="numeric"
+          value={value} onChange={(e) => setValue(e.target.value)} placeholder="Plan's number" />
         {save.isError && <InlineAlert>{errorMessage(save.error)}</InlineAlert>}
         <div className="flex flex-wrap justify-end gap-2">
           {account.custom_limit !== null && (
             <Button type="button" variant="secondary" loading={save.isPending && save.variables === null}
-              onClick={() => save.mutate(null)}>Use the plan's limit</Button>
+              onClick={() => save.mutate(null)}>Use the plan's</Button>
           )}
           <Button type="button" variant="secondary" onClick={onClose}>Cancel</Button>
           <Button type="submit" loading={save.isPending && save.variables !== null}>Save</Button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
+function CreditsDialog({ account, onClose }: { account: AccountApi | null; onClose: () => void }) {
+  const qc = useQueryClient();
+  const [emails, setEmails] = useState("");
+  const [note, setNote] = useState("");
+  const [take, setTake] = useState(false);
+  const save = useMutation({
+    mutationFn: () => adminApi.emailApi.addCredits(account!.account_id, (take ? -1 : 1) * Number(emails), note.trim()),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: KEY }); setEmails(""); setNote(""); setTake(false); onClose(); },
+  });
+  if (!account) return null;
+  const count = Number(emails);
+  const valid = Number.isInteger(count) && count > 0 && note.trim().length >= 3 && (!take || count <= account.bought_emails);
+  return (
+    <Dialog open onClose={onClose} title={`Bought emails for ${account.account_name}`}>
+      <form onSubmit={(e) => { e.preventDefault(); if (valid) save.mutate(); }} className="flex flex-col gap-4">
+        <p className="m-0 text-[14.5px] text-muted">
+          They have <b className="text-text">{n(account.bought_emails)}</b> bought emails. Add some as a gift or for a
+          payment taken outside Paystack, or take some back.
+        </p>
+        <div className="flex gap-2" role="radiogroup" aria-label="Add or take back">
+          {[[false, "Add emails"], [true, "Take back"]].map(([t, label]) => (
+            <button key={String(t)} type="button" role="radio" aria-checked={take === t} onClick={() => setTake(t as boolean)}
+              className={`rounded-full border px-3.5 py-1.5 text-[14px] font-semibold ${take === t ? "border-primary bg-primary-soft text-primary-ink" : "border-border"}`}>
+              {label as string}
+            </button>
+          ))}
+        </div>
+        <Field label="Emails" name="emails" type="number" min={1} inputMode="numeric" value={emails}
+          onChange={(e) => setEmails(e.target.value)}
+          error={take && count > account.bought_emails ? `They only have ${n(account.bought_emails)}.` : undefined} />
+        <Field label="Note (for the activity log)" name="note" value={note} onChange={(e) => setNote(e.target.value)}
+          placeholder="e.g. Paid $10 by bank transfer" maxLength={300} />
+        {save.isError && <InlineAlert>{errorMessage(save.error)}</InlineAlert>}
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="secondary" onClick={onClose}>Cancel</Button>
+          <Button type="submit" variant={take ? "danger" : "primary"} disabled={!valid} loading={save.isPending}>
+            {take ? "Take back" : "Add"} {valid ? n(count) : ""} emails
+          </Button>
         </div>
       </form>
     </Dialog>

@@ -338,6 +338,8 @@ def api_sending_paused(full_name: str | None, account_name: str, reason: str, li
 
 
 def _kes(cents: int, currency: str = "KES") -> str:
+    if currency == "USD":
+        return f"US${cents / 100:,.2f}".replace(".00", "")
     return f"{currency} {cents / 100:,.0f}" if cents % 100 == 0 else f"{currency} {cents / 100:,.2f}"
 
 
@@ -358,6 +360,24 @@ def payment_received(full_name: str | None, plan_name: str, months: int, amount_
         steps=[f"Plan: {plan_name}", f"Paid: {_kes(amount_cents, currency)}", f"Valid until: {_day(paid_until)}",
                f"Reference: {reference}"],
         button_text="View billing",
+        button_url=link,
+        note="Keep this email as your receipt.",
+    )
+
+
+def api_emails_received(full_name: str | None, emails: int, amount_cents: int, currency: str, balance: int,
+                        reference: str, link: str) -> Email:
+    return Email(
+        subject=f"Payment received: {emails:,} Email API emails",
+        preheader=f"{_kes(amount_cents, currency)} paid. You now have {balance:,} bought emails.",
+        heading="Thank you, your emails are ready",
+        greeting=first_name(full_name),
+        paragraphs=[f"We received {_kes(amount_cents, currency)} and added {emails:,} emails to your Email API "
+                    f"balance. You now have {balance:,} bought emails. They never expire and are used only after "
+                    "the emails your plan includes each month."],
+        steps=[f"Emails added: {emails:,}", f"Paid: {_kes(amount_cents, currency)}",
+               f"Bought emails now: {balance:,}", f"Reference: {reference}"],
+        button_text="Open Email API",
         button_url=link,
         note="Keep this email as your receipt.",
     )

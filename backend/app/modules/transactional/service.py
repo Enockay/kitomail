@@ -13,6 +13,7 @@ import httpx
 from sqlalchemy import Text, cast, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.config import settings
 from app.core.errors import AppError, Conflict, Forbidden, NotFound, RateLimited, Unauthorized
 from app.core.rate_limit import get_redis
 from app.core.security import hash_token, new_token, verify_password
@@ -28,6 +29,7 @@ from app.modules.outbox.service import publish
 
 from . import events, ips, templating, webhooks
 from .models import ApiEvent, ApiKey, ApiMessage, ApiSuppression, ApiTemplate, ApiWebhook
+from .pricing import get_pricing
 from .schemas import (
     MAX_RECIPIENTS,
     MAX_SCHEDULE_HOURS,
@@ -52,7 +54,7 @@ RESERVED_HEADERS = {"from", "to", "cc", "bcc", "subject", "date", "message-id", 
 
 
 class QuotaExceeded(AppError):
-    status_code, code = 429, "daily_limit_reached"
+    status_code, code = 402, "email_limit_reached"
 
 
 class IpNotAllowed(AppError):
@@ -198,26 +200,38 @@ def day_start(now: datetime) -> datetime:
     return now.astimezone(UTC).replace(hour=0, minute=0, second=0, microsecond=0)
 
 
-async def used_on(db: AsyncSession, account_id: uuid.UUID, start: datetime) -> int:
-    """Recipients counted against the UTC day starting at start. A scheduled email counts on the day it is due
-    to go, not the day it was asked for; failed and canceled ones do not count."""
+def month_start(now: datetime) -> datetime:
+    return day_start(now).replace(day=1)
+
+
+def next_month(start: datetime) -> datetime:
+    return (start.replace(day=28) + timedelta(days=4)).replace(day=1)
+
+
+async def used_in_month(db: AsyncSession, account_id: uuid.UUID, start: datetime) -> int:
+    """Recipients counted against the UTC calendar month starting at start. A scheduled email counts in the month
+    it is due to go; failed and canceled ones do not count."""
     when = func.coalesce(ApiMessage.scheduled_at, ApiMessage.created_at)
     used = await db.scalar(select(func.coalesce(func.sum(ApiMessage.recipients), 0)).where(
-        ApiMessage.account_id == account_id, when >= start, when < start + timedelta(days=1),
+        ApiMessage.account_id == account_id, when >= start, when < next_month(start),
         ApiMessage.status.not_in(("failed", "canceled"))))
     return int(used or 0)
 
 
-def daily_limit(account: Account, plan: Plan) -> int:
-    """The plan's Email API limit, unless KitoMail staff set one for this account."""
-    return account.api_daily_limit if account.api_daily_limit is not None else plan.api_emails_per_day
+def monthly_allowance(account: Account, plan: Plan) -> int:
+    """Emails the plan includes each month, unless KitoMail staff set a different number for this account."""
+    return account.api_monthly_limit if account.api_monthly_limit is not None else plan.api_emails_per_month
 
 
 async def usage(db: AsyncSession, account: Account, plan: Plan) -> dict:
-    start = day_start(utcnow())
-    used = await used_on(db, account.id, start)
-    return {"sent_today": int(used), "daily_limit": daily_limit(account, plan), "resets_at": start + timedelta(days=1),
-            "paused": account.api_paused_at is not None, "paused_reason": account.api_paused_reason}
+    start = month_start(utcnow())
+    used, allowance = await used_in_month(db, account.id, start), monthly_allowance(account, plan)
+    pricing = await get_pricing(db)
+    return {"sent_this_month": used, "monthly_allowance": allowance, "included_left": max(0, allowance - used),
+            "bought_emails": account.api_credits, "resets_at": next_month(start),
+            "paused": account.api_paused_at is not None, "paused_reason": account.api_paused_reason,
+            "price_per_1000_usd": pricing.price_per_1000_usd, "min_purchase_usd": pricing.min_usd,
+            "max_purchase_usd": pricing.max_usd}
 
 
 # ---- Sending -------------------------------------------------------------------------------------------
@@ -309,23 +323,32 @@ async def send(db: AsyncSession, caller: Caller, body: SendEmail, idempotency_ke
     if size > MAX_TOTAL_BYTES:
         raise AppError("The email is larger than 10 MB with its attachments.", {"size_bytes": size})
 
-    # Count against today's limit under a per-account lock, so parallel requests cannot overshoot it.
+    # Count against the month's allowance, then bought emails, under a per-account lock so parallel requests
+    # cannot overshoot. The account row is locked too: the bought balance changes here and in workers.
     r = get_redis()
     async with r.lock(f"lock:apiquota:{account_id}", timeout=10, blocking_timeout=5):
-        day = day_start(scheduled_at or utcnow())
-        used, limit = await used_on(db, account_id, day), daily_limit(caller.account, caller.plan)
-        if used + recipients > limit:
-            which = "today" if scheduled_at is None or day == day_start(utcnow()) else f"on {day:%Y-%m-%d}"
+        month = month_start(scheduled_at or utcnow())
+        account = await db.scalar(select(Account).where(Account.id == account_id).with_for_update())
+        assert account is not None
+        used, allowance = await used_in_month(db, account_id, month), monthly_allowance(account, caller.plan)
+        from_bought = max(0, recipients - max(0, allowance - used))
+        if from_bought > account.api_credits:
             raise QuotaExceeded(
-                f"Daily limit reached: {used} of {limit} recipients used {which}. "
-                "It resets at midnight UTC.", {"sent_today": used, "daily_limit": limit,
-                                               "resets_at": (day + timedelta(days=1)).isoformat()})
+                f"You've used {used:,} of the {allowance:,} emails included this month"
+                + (f" and have {account.api_credits:,} bought emails left" if account.api_credits else "")
+                + f", and this email needs {recipients:,}. Buy more emails in the KitoMail dashboard "
+                f"({settings.app_origin}/email-api), or wait until {next_month(month):%-d %B} when the "
+                "included emails start again.",
+                {"sent_this_month": used, "monthly_allowance": allowance, "bought_emails": account.api_credits,
+                 "needed": recipients, "resets_at": next_month(month).isoformat(),
+                 "buy_url": f"{settings.app_origin}/email-api"})
+        account.api_credits -= from_bought
         msg = ApiMessage(account_id=account_id, api_key_id=caller.key.id, domain_id=domain.id,
                          from_email=from_email, from_name=from_name, to=to, cc=cc, bcc=bcc, reply_to=reply_to,
                          subject=subject, tags=[t[:64] for t in body.tags], recipients=recipients,
                          size_bytes=size, status="scheduled" if scheduled_at else "queued", attempts=0,
                          idempotency_key=idempotency_key, suppressed=sorted(blocked), scheduled_at=scheduled_at,
-                         template=template_name,
+                         template=template_name, credits_used=from_bought,
                          content={"html": html, "text": text, "headers": body.headers,
                                   "attachments": [a.model_dump() for a in body.attachments]})
         db.add(msg)
@@ -357,6 +380,11 @@ async def cancel(db: AsyncSession, account_id: uuid.UUID, message_id: uuid.UUID,
     if m.status != "scheduled":
         raise Conflict(f"Only scheduled emails can be canceled, and this one is {m.status}.", {"status": m.status})
     m.status, m.content = "canceled", None
+    if m.credits_used:
+        account = await db.scalar(select(Account).where(Account.id == account_id).with_for_update())
+        if account is not None:
+            account.api_credits += m.credits_used
+        m.credits_used = 0
     await record(db, actor, "api_email.cancel", "api_message", m.id, {"subject": m.subject})
     return m
 

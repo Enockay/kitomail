@@ -62,8 +62,10 @@ The `from` address must be on a domain you added to KitoMail and whose DNS setup
 are already in place for it, so your mail is signed and trusted by Gmail, Outlook and others.
 
 ### Limits
-* **Daily:** up to 1,000 recipients a day; each recipient (to, cc and bcc) counts once. The count resets at
-  midnight UTC. See `GET /v1/usage`.
+* **Monthly:** your plan includes emails each month (1,000 on the trial); each recipient (to, cc and bcc)
+  counts once. The count starts again on the 1st (UTC). When they run out, buy more in the dashboard under
+  **Email API** at US$1 per 1,000, paid by card: bought emails never expire and are used only once the
+  month's included ones are gone. See `GET /v1/usage`.
 * **Rate:** up to 10 requests per second per key.
 * **Size:** up to 50 recipients and 10 MB per email, attachments included.
 
@@ -81,8 +83,7 @@ not sent) and `{{ first_name | there }}` falls back to "there". Values are HTML-
 
 ### Scheduled sending
 Add `send_at` (ISO 8601 with a time zone, up to 72 hours ahead) and the email waits, with status `scheduled`, until
-then. Cancel it with `POST /v1/emails/{id}/cancel` until it goes. It counts towards the daily limit of the day it is
-due to go.
+then. Cancel it with `POST /v1/emails/{id}/cancel` until it goes. It counts towards the month it is due to go in.
 
 ### Delivery tracking
 `POST /v1/emails` answers at once with `202` and the email's id; we deliver in the background. Follow what happened
@@ -130,7 +131,8 @@ Every error has the same shape and an HTTP status that tells you what to do:
 | 400 / 422 | The request is not valid. Fix it before retrying. |
 | 401 | Missing, wrong or revoked API key. |
 | 403 | This IP address, sender, domain or account may not send right now. |
-| 429 | Daily limit or rate limit reached. Retry after the reset, or slow down. |
+| 402 | `email_limit_reached`: this month's emails and your bought emails are used up. Buy more in the dashboard. |
+| 429 | Rate limit reached. Slow down and retry. |
 | 5xx | Our side. Retry with the same `Idempotency-Key`. |
 
 ### Acceptable use
@@ -143,7 +145,7 @@ TAGS = [
     {"name": "Templates", "description": "Saved subjects and bodies with {{ placeholders }}, sent by name."},
     {"name": "Suppressions", "description": "Addresses we will not send to: they bounced, complained, or you "
                                             "added them."},
-    {"name": "Account", "description": "Your sending domains and today's usage."},
+    {"name": "Account", "description": "Your sending domains and this month's usage."},
 ]
 
 
@@ -157,7 +159,8 @@ router = APIRouter()
 
 ERRORS: dict[int | str, dict[str, Any]] = {401: {"description": "Missing or invalid API key"},
           403: {"description": "IP address, sender or account not allowed"},
-          429: {"description": "Daily limit or rate limit reached"}}
+          402: {"description": "No emails left this month: buy more in the dashboard"},
+          429: {"description": "Rate limit reached"}}
 
 
 @router.post("/emails", response_model=EmailAccepted, status_code=status.HTTP_202_ACCEPTED, tags=["Emails"],
@@ -182,7 +185,8 @@ async def get_email(email_id: uuid.UUID, c: Caller, db: DB) -> EmailDetail:
              responses={404: {"description": "No such email in your account"},
                         409: {"description": "The email is not scheduled (it has gone, or was canceled)"}})
 async def cancel_email(email_id: uuid.UUID, c: Caller, db: DB) -> EmailOut:
-    """Only while its status is scheduled. It does not count towards your daily limit once canceled."""
+    """Only while its status is scheduled. Once canceled it no longer counts, and any bought emails it used are
+    given back."""
     return EmailOut.model_validate(await service.cancel(db, c.account.id, email_id, c.actor()))
 
 
@@ -205,7 +209,7 @@ async def list_domains(c: Caller, db: DB) -> list[SendingDomain]:
                           and (c.key.domain_id is None or c.key.domain_id == d.id)) for d in rows]
 
 
-@router.get("/usage", response_model=Usage, tags=["Account"], summary="Today's usage")
+@router.get("/usage", response_model=Usage, tags=["Account"], summary="This month's usage")
 async def get_usage(c: Caller, db: DB) -> Usage:
     return Usage(**await service.usage(db, c.account, c.plan))
 

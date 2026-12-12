@@ -30,6 +30,8 @@ class PaymentOut(BaseModel):
     period_end: datetime | None
     error: str | None
     created_at: datetime
+    kind: str = Field("plan", description="plan, or api_emails for Email API emails")
+    api_emails: int | None = None
 
 
 class BillingOut(BaseModel):
@@ -44,6 +46,10 @@ class BillingOut(BaseModel):
 class CheckoutIn(BaseModel):
     plan_code: str = Field(max_length=32)
     months: int = Field(1, ge=1, le=12)
+
+
+class BuyEmailsIn(BaseModel):
+    amount_usd: float = Field(gt=0, le=1_000_000, description="US dollars to spend, up to two decimals.")
 
 
 class CheckoutOut(BaseModel):

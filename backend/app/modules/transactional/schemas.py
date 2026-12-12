@@ -222,9 +222,14 @@ class SendingDomain(BaseModel):
 
 
 class Usage(BaseModel):
-    sent_today: int = Field(description="Recipients counted today (UTC).")
-    daily_limit: int = Field(description="Your plan's daily limit.")
-    resets_at: datetime
+    sent_this_month: int = Field(description="Recipients counted this calendar month (UTC).")
+    monthly_allowance: int = Field(description="Emails your plan includes each month.")
+    included_left: int = Field(description="Included emails left this month.")
+    bought_emails: int = Field(description="Bought emails left. They never expire and are used after the month's.")
+    resets_at: datetime = Field(description="When the included emails start again: the 1st of next month, UTC.")
+    price_per_1000_usd: float = Field(description="What 1,000 more emails cost, in US dollars.")
+    min_purchase_usd: int
+    max_purchase_usd: int
     paused: bool = Field(False, description="True when we stopped API sending for too many bounces or complaints.")
     paused_reason: str | None = None
 

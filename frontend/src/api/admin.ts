@@ -76,8 +76,13 @@ export const adminApi = {
     revokeKey: (id: string) => api.post(`/admin/email-api/keys/${id}/revoke`),
     pause: (accountId: string, reason: string) => api.post(`/admin/email-api/accounts/${accountId}/pause`, { reason }),
     resume: (accountId: string) => api.post(`/admin/email-api/accounts/${accountId}/resume`),
-    setLimit: (accountId: string, daily_limit: number | null) =>
-      api.put(`/admin/email-api/accounts/${accountId}/limit`, { daily_limit }),
+    setLimit: (accountId: string, monthly_limit: number | null) =>
+      api.put(`/admin/email-api/accounts/${accountId}/limit`, { monthly_limit }),
+    addCredits: (accountId: string, emails: number, note: string) =>
+      api.post(`/admin/email-api/accounts/${accountId}/credits`, { emails, note }),
+    pricing: () => d(api.get<Schema<"PricingOut">>("/admin/email-api/pricing")),
+    setPricing: (price_per_1000_usd: number) =>
+      d(api.put<Schema<"PricingOut">>("/admin/email-api/pricing", { price_per_1000_usd })),
   },
   activity: () => d(api.get<AdminActivity[]>("/admin/activity")),
 };
@@ -151,8 +156,12 @@ export function describeActivity(action: string, m: Record<string, unknown>): st
     case "admin.recheck_payment": return `Asked Paystack about ${m.reference}`;
     case "admin.api_pause": return `Paused Email API sending: ${m.reason}`;
     case "admin.api_resume": return "Resumed Email API sending";
-    case "admin.api_limit": return m.to === null || m.to === undefined ? "Set the Email API limit back to the plan's"
-      : `Set the Email API limit to ${Number(m.to).toLocaleString()} a day`;
+    case "admin.api_limit": return m.to === null || m.to === undefined ? "Set the Email API emails back to the plan's"
+      : `Set the Email API emails to ${Number(m.to).toLocaleString()} a month`;
+    case "admin.api_credits": return Number(m.emails) >= 0
+      ? `Gave ${Number(m.emails).toLocaleString()} Email API emails`
+      : `Took back ${Math.abs(Number(m.emails)).toLocaleString()} Email API emails`;
+    case "admin.api_price": return `Set the price of 1,000 Email API emails to US$${Number(m.to).toLocaleString("en-US")}`;
     case "admin.api_key_revoke": return `Revoked API key ${m.name} (${m.prefix}…)`;
     default: {
       const what = (m.address ?? m.name ?? m.domain ?? "") as string;
@@ -164,7 +173,7 @@ export function describeActivity(action: string, m: Record<string, unknown>): st
         "mailbox.password_reset": "Changed a mailbox password", "mailbox.update": "Changed mailbox settings",
         "mailbox.delete": `Deleted mailbox ${what}`, "mailbox.restore": "Restored a mailbox",
         "setup_link.create": "Made a device setup link", "setup_link.revoke": "Revoked a setup link",
-        "billing.checkout": "Started a payment", "abuse.resume": "Resumed sending",
+        "billing.checkout": "Started a payment", "billing.buy_emails": "Started buying Email API emails", "abuse.resume": "Resumed sending",
         "api_key.create": "Created an API key", "api_key.update": "Changed an API key", "api_key.revoke": "Revoked an API key",
         "api_webhook.create": "Added a webhook", "api_webhook.update": "Changed a webhook", "api_webhook.delete": "Removed a webhook",
         "api_suppression.add": "Suppressed an address", "api_suppression.remove": "Unsuppressed an address",

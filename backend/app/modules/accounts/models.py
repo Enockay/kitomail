@@ -33,8 +33,10 @@ class Account(Base, IdMixin, TimestampMixin):
     # Email API sending stopped by us (too many bounces or complaints). Staff resume it.
     api_paused_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     api_paused_reason: Mapped[str | None] = mapped_column(String(300))
-    # Set by KitoMail staff to give one customer a different Email API daily limit than their plan's.
-    api_daily_limit: Mapped[int | None] = mapped_column(Integer)
+    # Set by KitoMail staff to give one customer a different monthly Email API allowance than their plan's.
+    api_monthly_limit: Mapped[int | None] = mapped_column(Integer)
+    # Emails bought on top of the monthly allowance. They never expire and are used once the month's run out.
+    api_credits: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
 
     __table_args__ = (CheckConstraint(_in("status", ACCOUNT_STATUSES), name="status"),)
 

@@ -22,7 +22,7 @@ class Plan(Base, IdMixin, TimestampMixin):
     max_aliases: Mapped[int] = mapped_column(Integer)
     storage_mb_per_mailbox: Mapped[int] = mapped_column(Integer)
     outbound_per_day_per_mailbox: Mapped[int] = mapped_column(Integer)
-    api_emails_per_day: Mapped[int] = mapped_column(Integer, default=1000, server_default="1000")
+    api_emails_per_month: Mapped[int] = mapped_column(Integer, default=1000, server_default="1000")  # Email API
     relay_included: Mapped[bool] = mapped_column(Boolean, default=True)
     features: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
@@ -51,7 +51,8 @@ PAYMENT_STATUSES = ("pending", "success", "failed", "abandoned")
 
 
 class Payment(Base, IdMixin, AccountScopedMixin, TimestampMixin):
-    """One checkout. Paying buys whole months of a plan; mobile money cannot be charged automatically."""
+    """One checkout: whole months of a plan (kind "plan"), or Email API emails (kind "api_emails"). For emails,
+    plan_id is the plan the account was on and months is 1; neither means anything there."""
     __tablename__ = "payments"
 
     plan_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("plans.id", ondelete="RESTRICT"))
@@ -66,8 +67,11 @@ class Payment(Base, IdMixin, AccountScopedMixin, TimestampMixin):
     period_end: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # paid up to, once applied
     created_by: Mapped[uuid.UUID | None] = mapped_column()
     error: Mapped[str | None] = mapped_column(String(300))
+    kind: Mapped[str] = mapped_column(String(16), default="plan", server_default="plan")
+    api_emails: Mapped[int | None] = mapped_column(Integer)   # emails bought, for kind "api_emails"
 
     __table_args__ = (
         CheckConstraint("status in (" + ",".join(f"'{s}'" for s in PAYMENT_STATUSES) + ")", name="status"),
         CheckConstraint("months between 1 and 24", name="months"),
+        CheckConstraint("kind in ('plan','api_emails') AND (kind = 'plan' OR api_emails > 0)", name="kind"),
     )

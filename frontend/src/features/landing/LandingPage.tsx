@@ -30,7 +30,7 @@ const PAY = ["M-Pesa", "Airtel Money", "Visa", "Mastercard"];
 const STATS = [
   { value: "4 records", label: "MX, SPF, DKIM and DMARC added for you" },
   { value: "1 minute", label: "to set up a phone from a setup link" },
-  { value: "1,000 a day", label: "emails from your app through the Email API, on every plan" },
+  { value: "1,000 free", label: "Email API emails a month on the trial, and more on every paid plan" },
   { value: "M-Pesa", label: "Airtel Money, Visa and Mastercard too" },
 ];
 
@@ -43,13 +43,13 @@ const STEPS = [
 // Shown until the server answers; the live limits and (when turned on in admin) prices come from /plans.
 const PLANS = [
   { code: "trial", name: "Trial", note: "Try everything for a month", domains: 1, mailboxes: 3, storage: "1 GB", api: 1000, featured: false, cta: "Start free trial" },
-  { code: "starter", name: "Starter", note: "For a small shop or office", domains: 5, mailboxes: 5, storage: "5 GB", api: 1000, featured: false, cta: "Choose Starter" },
-  { code: "business", name: "Business", note: "For growing teams", domains: 10, mailboxes: 25, storage: "10 GB", api: 1000, featured: true, cta: "Choose Business" },
-  { code: "reseller", name: "Reseller", note: "For IT providers and agencies", domains: 100, mailboxes: 150, storage: "10 GB", api: 1000, featured: false, cta: "Choose Reseller" },
+  { code: "starter", name: "Starter", note: "For a small shop or office", domains: 5, mailboxes: 5, storage: "5 GB", api: 5000, featured: false, cta: "Choose Starter" },
+  { code: "business", name: "Business", note: "For growing teams", domains: 10, mailboxes: 25, storage: "10 GB", api: 20000, featured: true, cta: "Choose Business" },
+  { code: "reseller", name: "Reseller", note: "For IT providers and agencies", domains: 100, mailboxes: 150, storage: "10 GB", api: 50000, featured: false, cta: "Choose Reseller" },
 ];
 
 const INCLUDED = ["DNS setup and repair", "Phone setup links", "Webmail", "Spam filtering", "DKIM signing", "Daily health checks",
-  "Email API for your app", "Templates and webhooks", "1,000 API emails a day"];
+  "Email API for your app", "Templates and webhooks", "1,000+ API emails a month"];
 
 export const FAQ = [
   { q: "Do I need to buy a new domain?", a: "No. Use the domain you already have. If your website is on it, it keeps working: we only add the records email needs." },
@@ -60,7 +60,7 @@ export const FAQ = [
   { q: "Which apps work?", a: "Every mailbox works in the browser at mail.kitomailer.com, with nothing to install. It also works in any app that speaks IMAP and SMTP: the iPhone and Android mail apps, Gmail, Outlook, Apple Mail and Thunderbird. iPhones get a one-tap setup profile." },
   { q: "How do I pay?", a: "With M-Pesa, Airtel Money, Visa or Mastercard. You pay for 1, 3 or 12 months at a time and nothing renews on its own. We remind you three days before your plan ends." },
   { q: "Do you have an email API for sending from my website or app?", a: "Yes. The KitoMail Email API sends order confirmations, receipts, one-time codes and password resets from your own domain with one HTTPS request, signed with DKIM. It has templates, scheduled sending, delivery tracking and webhooks, with examples in cURL, Node.js, Python and PHP at kitomailer.com/docs." },
-  { q: "How many emails can I send through the Email API?", a: "1,000 emails a day on every plan, the free trial included. Each recipient counts once and the count resets at midnight UTC. Your team's mailboxes have their own sending allowance, separate from the API." },
+  { q: "How many emails can I send through the Email API?", a: "Every plan includes Email API emails each month: 1,000 on the free trial and more on paid plans (see Pricing). Each recipient counts once, and the count starts again on the 1st. When they run out you buy more in the dashboard: type a dollar amount and see how many emails it buys: US$1 gets 1,000, paid by card. Bought emails never expire. Your team's mailboxes have their own sending allowance, separate from the API." },
   { q: "What happens after the trial?", a: "The trial needs no card. If you do not choose a plan, sending pauses but mail keeps arriving, so nothing is lost while you decide." },
 ];
 
@@ -128,7 +128,7 @@ function Hero() {
       <Container className="relative pt-16 text-center sm:pt-24">
         <a href="#developers" className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[.06] py-1 pl-1 pr-3 text-[13px] font-semibold text-navy-text no-underline transition hover:border-white/30 hover:text-white">
           <span className="rounded-full bg-[#5EEAD4] px-2 py-0.5 text-[11.5px] font-bold text-navy">New</span>
-          Email API: 1,000 emails a day included
+          Email API: 1,000 free emails a month
           <Icon name="arrow" size={14} strokeWidth={2.2} />
         </a>
         <h1 className="mx-auto mt-6 max-w-[900px] text-[42px] font-extrabold leading-[1.04] tracking-[-0.045em] text-white sm:text-[64px] lg:text-[72px]">
@@ -137,7 +137,7 @@ function Hero() {
         <p className="mx-auto mt-6 max-w-[620px] text-[17px] leading-relaxed text-navy-text sm:text-[19px]">
           Professional email hosting for businesses in Kenya. Give your team addresses like you@yourbusiness.co.ke:
           we add the DNS records, create the mailboxes and get every phone reading mail. No IT person needed. And
-          your app can send receipts and codes through our Email API, 1,000 emails a day on every plan.
+          your app can send receipts and codes through our Email API, with 1,000 free emails a month and more on every paid plan.
         </p>
         <div className="mt-9 flex flex-col justify-center gap-3 sm:flex-row">
           <ButtonLink to="/register" className="!min-h-[52px] !px-7 !text-[15.5px]">
@@ -344,7 +344,7 @@ function Developers() {
       <Container className="grid items-center gap-12 lg:grid-cols-[1fr_1.1fr]">
         <div>
           <Heading eyebrow="Email API for developers" title="A transactional email API on your own domain"
-            body="Order confirmations, receipts, one-time codes and password resets, sent with one HTTPS request from the same domain your team uses. 1,000 emails a day on every plan, the free trial included, with templates, scheduling and delivery webhooks." />
+            body="Order confirmations, receipts, one-time codes and password resets, sent with one HTTPS request from the same domain your team uses. Every plan includes emails each month, 1,000 on the free trial, and more cost US$1 per 1,000. Templates, scheduling and delivery webhooks included." />
           <ul className="mt-7 flex list-none flex-col gap-3.5 p-0">
             {DEV_POINTS.map((d) => (
               <li key={d.text} className="flex items-start gap-3 text-[15.5px] text-text">
@@ -392,7 +392,7 @@ function usePlans() {
       domains: l?.max_domains ?? p.domains,
       mailboxes: l?.max_mailboxes ?? p.mailboxes,
       storage: l ? `${Math.round(l.storage_mb_per_mailbox / 1024)} GB` : p.storage,
-      api: l?.api_emails_per_day ?? p.api,
+      api: l?.api_emails_per_month ?? p.api,
       price: l?.price_kes_cents ?? null,
       usd: l?.price_usd_cents ?? null,
     }];
@@ -429,7 +429,7 @@ function Plans() {
               <div className={`mt-6 border-t pt-6 ${p.featured ? "border-border" : "border-white/10"}`}>
                 <ul className={`flex list-none flex-col gap-3 p-0 text-[14.5px] ${p.featured ? "text-text" : "text-white"}`}>
                   {[`${p.domains} ${p.domains === 1 ? "domain" : "domains"}`, `${p.mailboxes} mailboxes`, `${p.storage} per mailbox`,
-                    ...(p.api > 0 ? [`${p.api.toLocaleString("en-US")} API emails a day`] : [])].map((l) => (
+                    ...(p.api > 0 ? [`${p.api.toLocaleString("en-US")} API emails a month`] : [])].map((l) => (
                     <li key={l} className="flex items-center gap-2.5">
                       <Icon name="check" size={16} strokeWidth={2.4} className={p.featured ? "text-primary" : "text-[#5EEAD4]"} /> {l}
                     </li>

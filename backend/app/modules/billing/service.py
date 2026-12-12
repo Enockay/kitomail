@@ -100,7 +100,8 @@ async def summary(session: AsyncSession, account_id: uuid.UUID) -> "BillingOut":
         plans=[BillingPlanOut.model_validate(p, from_attributes=True) for p in plans],
         payments=[PaymentOut(id=p.id, reference=p.reference, plan_code=pl.code, plan_name=pl.name, months=p.months,
                              amount_cents=p.amount_cents, currency=p.currency, status=p.status, channel=p.channel,
-                             paid_at=p.paid_at, period_end=p.period_end, error=p.error, created_at=p.created_at)
+                             paid_at=p.paid_at, period_end=p.period_end, error=p.error, created_at=p.created_at,
+                             kind=p.kind, api_emails=p.api_emails)
                   for p, pl in rows],
     )
 
@@ -138,6 +139,45 @@ async def checkout(session: AsyncSession, account_id: uuid.UUID, email: str, pla
     return reference, url
 
 
+async def buy_emails(session: AsyncSession, account_id: uuid.UUID, email: str, amount_usd: float,
+                     actor: "Actor") -> tuple[str, str]:
+    """Open a Paystack checkout for Email API emails. The number of emails is worked out from the amount at
+    today's price and fixed on the payment, so a later price change does not alter what was paid for."""
+    from starlette.concurrency import run_in_threadpool
+
+    from app.config import settings
+    from app.core.ids import uuid7
+    from app.modules.audit.service import record
+    from app.modules.transactional.pricing import CURRENCY, get_pricing
+
+    from .paystack import Paystack, PaystackError
+
+    pricing = await get_pricing(session)
+    cents = round(amount_usd * 100)
+    if abs(cents - amount_usd * 100) > 1e-6 or not pricing.min_usd * 100 <= cents <= pricing.max_usd * 100:
+        raise AppError(f"Enter an amount in dollars and cents between ${pricing.min_usd:,} and ${pricing.max_usd:,}.",
+                       {"field": "amount_usd", "min": pricing.min_usd, "max": pricing.max_usd})
+    emails = pricing.emails_for(cents / 100)
+    plan = await account_plan(session, account_id)
+    reference = f"km_{uuid7().hex[:24]}"
+    payment = Payment(account_id=account_id, plan_id=plan.id, months=1, amount_cents=cents,
+                      currency=CURRENCY, provider="paystack", reference=reference, status="pending",
+                      created_by=actor.id, kind="api_emails", api_emails=emails)
+    session.add(payment)
+    await session.flush()
+    try:
+        url = await run_in_threadpool(lambda: Paystack().initialize(
+            email=email, amount_cents=payment.amount_cents, currency=CURRENCY, reference=reference,
+            callback_url=f"{settings.app_origin}/billing/return",
+            metadata={"account_id": str(account_id), "kind": "api_emails", "emails": emails}))
+    except PaystackError as exc:
+        payment.status, payment.error = "failed", str(exc)[:300]
+        raise AppError(f"Could not open the payment page: {exc}") from exc
+    await record(session, actor, "billing.buy_emails", "payment", payment.id,
+                 {"emails": emails, "amount_cents": payment.amount_cents})
+    return reference, url
+
+
 async def get_payment(session: AsyncSession, account_id: uuid.UUID, reference: str) -> "PaymentOut":
     from .schemas import PaymentOut
 
@@ -148,4 +188,5 @@ async def get_payment(session: AsyncSession, account_id: uuid.UUID, reference: s
     p, pl = row
     return PaymentOut(id=p.id, reference=p.reference, plan_code=pl.code, plan_name=pl.name, months=p.months,
                       amount_cents=p.amount_cents, currency=p.currency, status=p.status, channel=p.channel,
-                      paid_at=p.paid_at, period_end=p.period_end, error=p.error, created_at=p.created_at)
+                      paid_at=p.paid_at, period_end=p.period_end, error=p.error, created_at=p.created_at,
+                      kind=p.kind, api_emails=p.api_emails)

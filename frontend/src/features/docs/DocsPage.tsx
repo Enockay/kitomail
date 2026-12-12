@@ -74,7 +74,7 @@ const ERRORS: [string, string, string][] = [
   ["422", "all_recipients_suppressed", "Every recipient is on your suppression list, so nothing was sent."],
   ["422", "template_variables_missing", "The template needs variables you did not send. details.missing lists them."],
   ["409", "conflict", "A template name that is taken, or canceling an email that is no longer scheduled."],
-  ["429", "daily_limit_reached", "Today's recipients are used up. details.resets_at says when it resets (midnight UTC)."],
+  ["402", "email_limit_reached", "This month's included emails and your bought emails are used up. Buy more in the dashboard; details.resets_at says when the included ones start again."],
   ["429", "rate_limited", "More than 10 requests in a second with one key. Wait a moment and retry."],
   ["5xx", "", "Our side. Retry after a short wait with the same Idempotency-Key."],
 ];
@@ -93,7 +93,7 @@ const ENDPOINTS: [string, string, string][] = [
   ["POST", "/suppressions", "Suppress an address"],
   ["DELETE", "/suppressions/{email}", "Remove a suppressed address"],
   ["GET", "/domains", "Your sending domains and whether each can send"],
-  ["GET", "/usage", "Today's count, your daily limit and when it resets"],
+  ["GET", "/usage", "This month's count, included and bought emails left, and the price of more"],
   ["GET", "/ip", "The IP address your request came from (no key needed)"],
 ];
 
@@ -196,7 +196,7 @@ function Intro() {
         </h1>
         <p className="mt-5 max-w-[680px] text-[17.5px] leading-relaxed text-navy-text">
           Send order confirmations, receipts, one-time codes and password resets from your own domain with one HTTPS
-          request. Signed with DKIM, tracked to the inbox, and 1,000 emails a day on every plan, the free trial included.
+          request. Signed with DKIM, tracked to the inbox, with 1,000 free emails a month on the trial and more on every plan.
         </p>
         <div className="mt-7 flex flex-wrap gap-2">
           {["REST + JSON", "cURL, Node.js, Python, PHP", "Templates", "Scheduled sending", "Delivery webhooks", "Base URL: api.kitomailer.com/v1"].map((t) => (
@@ -340,8 +340,8 @@ function Content() {
         <CodeTabs samples={S.SCHEDULE} title="Schedule and cancel" />
         <p>
           Until it goes you can cancel it with <C>POST /v1/emails/{"{id}"}/cancel</C> (or from its log in the
-          dashboard); after that you get <C>409 conflict</C>. A scheduled email counts towards the daily limit of the
-          day it is due to go, and a canceled one does not count at all. If your account cannot send when the time
+          dashboard); after that you get <C>409 conflict</C>. A scheduled email counts in the month it is due to go, and a
+          canceled one does not count at all: any bought emails it used come back. If your account cannot send when the time
           comes, it fails and you get an <C>email.failed</C> webhook.
         </p>
       </Section>
@@ -423,7 +423,8 @@ function Content() {
 
       <Section id="limits" title="Limits">
         <Table mono={[]} head={["Limit", "Value"]} rows={[
-          ["Emails a day", "1,000 recipients a day on every plan, the free trial included. Each recipient in to, cc and bcc counts once. Resets at midnight UTC."],
+          ["Emails a month", "Included in your plan: 1,000 on the free trial, more on paid plans. Each recipient in to, cc and bcc counts once. Starts again on the 1st (UTC)."],
+          ["More emails", "Buy them in the dashboard under Email API: US$1 for 1,000, paid by card. They never expire and are used once the month's included emails run out."],
           ["Request rate", "10 requests a second per key."],
           ["Recipients", "50 per email across to, cc and bcc."],
           ["Size", "10 MB per email with attachments; up to 10 attachments."],
@@ -432,7 +433,7 @@ function Content() {
           ["Templates", "Up to 100 per account; up to 100 variables per email."],
           ["Webhooks", "Up to 5 endpoints per account."],
         ]} />
-        <p><C>GET /v1/usage</C> returns today's count, your limit, when it resets, and whether sending is paused.</p>
+        <p><C>GET /v1/usage</C> returns this month's count, the emails your plan includes, bought emails left, when the included ones start again, and whether sending is paused.</p>
       </Section>
 
       <Section id="errors" title="Errors">

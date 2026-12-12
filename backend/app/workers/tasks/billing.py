@@ -52,6 +52,12 @@ def confirm_payment(payload: dict) -> None:
         if account is None:
             return
         now = datetime.now(UTC)
+        if p.kind == "api_emails":
+            account.api_credits += p.api_emails or 0
+            p.status, p.channel, p.paid_at, p.error = "success", v.channel, now, None
+            publish_sync(s, events.PAYMENT_SUCCEEDED, "payment", p.id, {"reference": reference})
+            log.info("billing.emails_paid", reference=reference, account_id=str(p.account_id), emails=p.api_emails)
+            return
         current_end = s.scalar(select(func.max(Subscription.period_end)).where(Subscription.account_id == account.id))
         start, end = next_period(now, current_end, p.months)
         s.add(Subscription(account_id=account.id, plan_id=p.plan_id, status="active", period_start=start,
@@ -111,6 +117,13 @@ def notify(payload: dict, kind: str) -> None:
                 return
             p, plan = row
             who = _owner(s, p.account_id)
+            if who is not None and p.kind == "api_emails":
+                account = s.get(Account, p.account_id)
+                email = templates.api_emails_received(who[1], p.api_emails or 0, p.amount_cents, p.currency,
+                                                      account.api_credits if account else 0, p.reference,
+                                                      f"{settings.app_origin}/email-api")
+                send_template(who[0], email)
+                return
             if who is None or p.period_end is None:
                 return
             email = templates.payment_received(who[1], plan.name, p.months, p.amount_cents, p.currency,

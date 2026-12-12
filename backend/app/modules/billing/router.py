@@ -14,7 +14,7 @@ from app.modules.outbox.service import publish
 
 from . import events, service
 from .paystack import signature_ok
-from .schemas import BillingOut, CheckoutIn, CheckoutOut, PaymentOut
+from .schemas import BillingOut, BuyEmailsIn, CheckoutIn, CheckoutOut, PaymentOut
 
 router = APIRouter(tags=["billing"])
 Payer = Annotated[AccountContext, Depends(require_role("owner", "billing"))]
@@ -30,6 +30,15 @@ async def checkout(body: CheckoutIn, request: Request, ctx: Payer, db: DB) -> Ch
     account = await db.get(Account, ctx.account_id)
     email = (account.billing_email if account and account.billing_email else None) or ctx.user.email
     reference, url = await service.checkout(db, ctx.account_id, email, body.plan_code, body.months, ctx.actor(request))
+    return CheckoutOut(reference=reference, checkout_url=url)
+
+
+@router.post("/billing/api-emails/checkout", response_model=CheckoutOut)
+async def buy_emails(body: BuyEmailsIn, request: Request, ctx: Payer, db: DB) -> CheckoutOut:
+    """Pay for more Email API emails: the amount in US dollars decides how many, at the current price."""
+    account = await db.get(Account, ctx.account_id)
+    email = (account.billing_email if account and account.billing_email else None) or ctx.user.email
+    reference, url = await service.buy_emails(db, ctx.account_id, email, body.amount_usd, ctx.actor(request))
     return CheckoutOut(reference=reference, checkout_url=url)
 
 

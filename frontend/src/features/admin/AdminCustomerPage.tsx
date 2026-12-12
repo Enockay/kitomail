@@ -5,7 +5,7 @@ import {
   adminApi, COUNTRIES, countryName, describeActivity, MANUAL_CHANNEL, methodLabel,
   type AdminAccountDetail, type AdminMailbox, type AdminMember,
 } from "@/api/admin";
-import { formatKes } from "@/api/billing";
+import { formatKes, paymentLabel } from "@/api/billing";
 import { errorMessage } from "@/api/client";
 import { Avatar } from "@/components/ui/Avatar";
 import { Button } from "@/components/ui/Button";
@@ -403,7 +403,7 @@ function BillingTab({ d }: { d: AdminAccountDetail }) {
                 {d.payments.map((p) => (
                   <tr key={p.id}>
                     <td className="py-2.5">{formatDate(p.paid_at ?? p.created_at)}</td>
-                    <td>{p.plan_name}, {p.months} mo</td>
+                    <td>{paymentLabel(p)}</td>
                     <td className="font-semibold">{formatKes(p.amount_cents, p.currency)}</td>
                     <td className="text-muted">{methodLabel(p)}</td>
                     <td><PaymentChip status={p.status} />{p.error && <div className="text-[12px] text-danger">{p.error}</div>}</td>

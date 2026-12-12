@@ -211,10 +211,21 @@ def _finish(message_id: uuid.UUID, status: str, error: str | None = None, queue_
         if refused:
             check_pause(s, m.account_id)
         m.status, m.error, m.queue_id = status, error, queue_id
+        if status == "failed":
+            refund_credits(s, m)
         m.content = None   # the body is not kept once the mail server has it (or it failed for good)
         if status == "sent":
             m.sent_at = utcnow()
         notify(s, m, f"email.{status}")
+
+
+def refund_credits(s, m: ApiMessage) -> None:
+    """Give back the bought emails a message took, once it is clear it will never go."""
+    if m.credits_used:
+        account = s.get(Account, m.account_id, with_for_update=True)
+        if account is not None:
+            account.api_credits += m.credits_used
+        m.credits_used = 0
 
 
 @celery.task(name="app.workers.tasks.transactional.dispatch_scheduled")
@@ -234,6 +245,7 @@ def dispatch_scheduled() -> int:
                 why = ("Email API sending was paused for this account" if account and account.api_paused_at
                        else "This account could not send")
                 m.status, m.error, m.content = "failed", f"Not sent: {why} when it was due.", None
+                refund_credits(s, m)
                 notify(s, m, "email.failed")
                 continue
             m.status = "queued"

@@ -3,6 +3,7 @@ import { useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { errorMessage } from "@/api/client";
 import { domainsApi } from "@/api/domains";
+import { billingApi, emailsFor } from "@/api/billing";
 import { API_BASE, emailApi, type ApiEmail, type ApiKey, type ApiKeyCreated } from "@/api/emailApi";
 import { InlineAlert } from "@/components/feedback/InlineAlert";
 import { StatusChip, type Tone } from "@/components/feedback/StatusChip";
@@ -98,22 +99,95 @@ export function EmailApiPage() {
 }
 
 function UsageCard() {
+  const role = useCurrentRole();
   const usage = useQuery({ queryKey: ["api-usage"], queryFn: emailApi.usage, refetchInterval: 30_000 });
   const u = usage.data;
   if (usage.isError) return <InlineAlert>{errorMessage(usage.error)}</InlineAlert>;
   if (!u) return null;
-  const pct = Math.min(100, Math.round((u.sent_today / Math.max(1, u.daily_limit)) * 100));
-  const resets = new Date(u.resets_at).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+  const pct = Math.min(100, Math.round((u.sent_this_month / Math.max(1, u.monthly_allowance)) * 100));
+  const resets = new Date(u.resets_at).toLocaleDateString(undefined, { day: "numeric", month: "long" });
+  const out = u.included_left === 0 && u.bought_emails === 0;
+  const canBuy = role === "owner" || role === "billing";
   return (
-    <Card title="Sent today" subtitle={`Resets at ${resets} your time (midnight UTC). Each recipient counts once.`}>
-      <div className="flex items-baseline gap-2">
-        <span className="text-[30px] font-extrabold tracking-[-0.02em]">{u.sent_today.toLocaleString()}</span>
-        <span className="text-[15px] text-muted">of {u.daily_limit.toLocaleString()} emails</span>
-      </div>
-      <div className="mt-2 h-2 overflow-hidden rounded-full bg-neutral-soft" role="progressbar"
-        aria-valuenow={u.sent_today} aria-valuemin={0} aria-valuemax={u.daily_limit} aria-label="Emails sent today">
-        <div className={`h-full rounded-full ${pct >= 90 ? "bg-danger" : "bg-primary"}`} style={{ width: `${pct}%` }} />
-      </div>
+    <>
+      {out && (
+        <InlineAlert title="You have no emails left">
+          Your app's emails are being refused until {resets} or until you buy more{canBuy ? " below" : ". Ask the account owner to buy more"}.
+        </InlineAlert>
+      )}
+      <Card title="Emails this month" subtitle={`Your plan's emails start again on ${resets}. Each recipient counts once.`}>
+        <div className="grid gap-6 sm:grid-cols-2">
+          <div>
+            <div className="flex items-baseline gap-2">
+              <span className="text-[30px] font-extrabold tracking-[-0.02em]">{u.sent_this_month.toLocaleString()}</span>
+              <span className="text-[15px] text-muted">of {u.monthly_allowance.toLocaleString()} included</span>
+            </div>
+            <div className="mt-2 h-2 overflow-hidden rounded-full bg-neutral-soft" role="progressbar"
+              aria-valuenow={u.sent_this_month} aria-valuemin={0} aria-valuemax={u.monthly_allowance} aria-label="Included emails used this month">
+              <div className={`h-full rounded-full ${pct >= 90 ? "bg-danger" : "bg-primary"}`} style={{ width: `${pct}%` }} />
+            </div>
+            <div className="mt-1.5 text-[13.5px] text-muted">{u.included_left.toLocaleString()} included emails left</div>
+          </div>
+          <div className="sm:border-l sm:border-border sm:pl-6">
+            <div className="flex items-baseline gap-2">
+              <span className="text-[30px] font-extrabold tracking-[-0.02em]">{u.bought_emails.toLocaleString()}</span>
+              <span className="text-[15px] text-muted">bought emails</span>
+            </div>
+            <div className="mt-1.5 text-[13.5px] text-muted">Never expire. Used only after the month's included emails run out.</div>
+          </div>
+        </div>
+      </Card>
+      {canBuy && <BuyEmailsCard price={u.price_per_1000_usd} min={u.min_purchase_usd} max={u.max_purchase_usd} />}
+    </>
+  );
+}
+
+const QUICK_AMOUNTS = [1, 5, 10, 50];
+const usd = (v: number) => `$${v.toLocaleString("en-US", { minimumFractionDigits: Number.isInteger(v) ? 0 : 2, maximumFractionDigits: 2 })}`;
+
+function BuyEmailsCard({ price, min, max }: { price: number; min: number; max: number }) {
+  const [amount, setAmount] = useState("");
+  const dollars = Number(amount);
+  const valid = amount !== "" && /^\d+(\.\d{1,2})?$/.test(amount.trim()) && dollars >= min && dollars <= max;
+  const emails = valid ? emailsFor(dollars, price) : 0;
+  const buy = useMutation({
+    mutationFn: () => billingApi.buyEmails(dollars),
+    onSuccess: (r) => { window.location.assign(r.checkout_url); },
+  });
+  const submit = (e: FormEvent) => { e.preventDefault(); if (valid) buy.mutate(); };
+  return (
+    <Card title="Buy more emails" subtitle={`${usd(price)} for every 1,000 emails, paid in US dollars by Visa or Mastercard.`}>
+      <form onSubmit={submit} className="flex flex-col gap-4">
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Quick amounts">
+          {QUICK_AMOUNTS.filter((a) => a >= min && a <= max).map((a) => (
+            <button key={a} type="button" onClick={() => setAmount(String(a))} aria-pressed={valid && dollars === a}
+              className={`rounded-full border px-3.5 py-1.5 text-[14px] font-semibold transition ${valid && dollars === a ? "border-primary bg-primary-soft text-primary-ink" : "border-border bg-surface hover:border-border-strong"}`}>
+              {usd(a)} · {emailsFor(a, price).toLocaleString()} emails
+            </button>
+          ))}
+        </div>
+        <div className="grid items-end gap-4 sm:grid-cols-[minmax(0,260px)_1fr]">
+          <label className="block">
+            <span className="mb-1.5 block text-[13.5px] font-semibold text-muted">Amount in US dollars</span>
+            <div className="relative">
+              <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 font-semibold text-muted">$</span>
+              <input className={`input pl-8 ${amount !== "" && !valid ? "!border-danger" : ""}`} name="amount_usd" inputMode="decimal"
+                value={amount} onChange={(e) => setAmount(e.target.value)} placeholder={String(min)} aria-invalid={amount !== "" && !valid} />
+            </div>
+            {amount !== "" && !valid && (
+              <span className="mt-1 block text-[13px] text-danger">Enter dollars and cents from {usd(min)} to {usd(max)}.</span>
+            )}
+          </label>
+          <div className="pb-1" aria-live="polite">
+            <div className="text-[13.5px] font-semibold text-muted">You get</div>
+            <div className="text-[26px] font-extrabold tracking-[-0.02em]">{emails.toLocaleString()} emails</div>
+          </div>
+        </div>
+        {buy.isError && <InlineAlert>{errorMessage(buy.error)}</InlineAlert>}
+        <div><Button type="submit" disabled={!valid} loading={buy.isPending}>
+          {valid ? `Pay ${usd(dollars)}` : "Pay"}
+        </Button></div>
+      </form>
     </Card>
   );
 }

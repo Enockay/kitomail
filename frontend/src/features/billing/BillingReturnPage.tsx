@@ -56,17 +56,29 @@ export function BillingReturnPage() {
         <>
           <div className="grid h-14 w-14 place-items-center rounded-full bg-ok-soft text-[28px] text-ok" aria-hidden>✓</div>
           <h1 className="m-0 text-[24px] font-extrabold">Payment received</h1>
-          <p className="m-0 text-[15px] text-muted">
-            {formatKes(p.amount_cents, p.currency)} for {p.plan_name}. Your plan runs until <b className="text-text">{formatDate(p.period_end)}</b>.
-            A receipt is on its way to your email.
-          </p>
-          <ButtonLink to="/">Go to the dashboard</ButtonLink>
+          {p.kind === "api_emails" ? (
+            <>
+              <p className="m-0 text-[15px] text-muted">
+                {formatKes(p.amount_cents, p.currency)} for <b className="text-text">{(p.api_emails ?? 0).toLocaleString()} Email API emails</b>.
+                They're in your balance now and never expire. A receipt is on its way to your email.
+              </p>
+              <ButtonLink to="/email-api">Back to Email API</ButtonLink>
+            </>
+          ) : (
+            <>
+              <p className="m-0 text-[15px] text-muted">
+                {formatKes(p.amount_cents, p.currency)} for {p.plan_name}. Your plan runs until <b className="text-text">{formatDate(p.period_end)}</b>.
+                A receipt is on its way to your email.
+              </p>
+              <ButtonLink to="/">Go to the dashboard</ButtonLink>
+            </>
+          )}
         </>
       ) : (
         <>
           <h1 className="m-0 text-[22px] font-extrabold">{p.status === "abandoned" ? "Payment cancelled" : "Payment did not go through"}</h1>
           <p className="m-0 text-[15px] text-muted">{p.error ?? "Nothing was charged."} You can try again.</p>
-          <ButtonLink to="/billing">Back to billing</ButtonLink>
+          <ButtonLink to={p.kind === "api_emails" ? "/email-api" : "/billing"}>{p.kind === "api_emails" ? "Back to Email API" : "Back to billing"}</ButtonLink>
         </>
       )}
     </section>
