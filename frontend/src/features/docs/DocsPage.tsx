@@ -69,6 +69,7 @@ const ERRORS: [string, string, string][] = [
   ["403", "sending_paused", "API sending is paused for this account after too many bounces or spam reports."],
   ["403", "forbidden", "The account cannot send right now, for example because its plan has ended."],
   ["404", "not_found", "No such email or suppressed address in your account."],
+  ["400", "invalid_json", "The body is not valid JSON. The message gives the line and column and how to fix it; details.near shows that line."],
   ["422", "validation_error", "A field is missing or has the wrong type. details lists each field."],
   ["422", "all_recipients_suppressed", "Every recipient is on your suppression list, so nothing was sent."],
   ["422", "template_variables_missing", "The template needs variables you did not send. details.missing lists them."],
