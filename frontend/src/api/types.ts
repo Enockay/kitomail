@@ -2005,10 +2005,10 @@ export interface components {
              */
             days: number;
             /**
-             * Amount Kes
+             * Amount Usd
              * @default 0
              */
-            amount_kes: number;
+            amount_usd: number;
             /**
              * Channel
              * @default bank
@@ -2456,7 +2456,7 @@ export interface components {
             /** Trials Ending Soon */
             trials_ending_soon: number;
             /** Mrr Kes Cents */
-            mrr_kes_cents: number;
+            mrr_usd_cents: number;
             /** Revenue Total Cents */
             revenue_total_cents: number;
             /** Storage Used Mb */
@@ -2967,6 +2967,11 @@ export interface components {
             storage_mb_per_mailbox: number;
             /** Outbound Per Day Per Mailbox */
             outbound_per_day_per_mailbox: number;
+            /**
+             * Api Emails Per Month
+             * @default 0
+             */
+            api_emails_per_month: number;
         };
         /** BuyEmailsIn */
         BuyEmailsIn: {
@@ -3751,8 +3756,8 @@ export interface components {
             name: string;
             /** Accounts */
             accounts: number;
-            /** Price Kes Cents */
-            price_kes_cents: number;
+            /** Price Usd Cents */
+            price_usd_cents: number;
         };
         /** PlanOut */
         PlanOut: {

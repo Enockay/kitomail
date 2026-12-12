@@ -88,7 +88,7 @@ async def summary(session: AsyncSession, account_id: uuid.UUID) -> "BillingOut":
     account = await session.get(Account, account_id)
     plan = await account_plan(session, account_id)
     plans = (await session.scalars(select(Plan).where(Plan.is_active.is_(True), Plan.code != TRIAL_PLAN_CODE,
-                                                      Plan.price_kes_cents > 0).order_by(Plan.sort_order))).all()
+                                                      Plan.price_usd_cents > 0).order_by(Plan.sort_order))).all()
     rows = (await session.execute(
         select(Payment, Plan).join(Plan, Plan.id == Payment.plan_id)
         .where(Payment.account_id == account_id).order_by(Payment.created_at.desc()).limit(20))).all()
@@ -114,21 +114,22 @@ async def checkout(session: AsyncSession, account_id: uuid.UUID, email: str, pla
     from app.config import settings
     from app.core.ids import uuid7
     from app.modules.audit.service import record
+    from app.modules.transactional.pricing import CURRENCY
 
     from .paystack import Paystack, PaystackError
 
     plan = await get_plan_by_code(session, plan_code)
-    if plan.code == TRIAL_PLAN_CODE or plan.price_kes_cents <= 0:
+    if plan.code == TRIAL_PLAN_CODE or plan.price_usd_cents <= 0:
         raise AppError("This plan cannot be bought yet.", {"field": "plan_code"})
     reference = f"km_{uuid7().hex[:24]}"
-    payment = Payment(account_id=account_id, plan_id=plan.id, months=months, amount_cents=plan.price_kes_cents * months,
-                      currency="KES", provider="paystack", reference=reference, status="pending",
+    payment = Payment(account_id=account_id, plan_id=plan.id, months=months, amount_cents=plan.price_usd_cents * months,
+                      currency=CURRENCY, provider="paystack", reference=reference, status="pending",
                       created_by=actor.id)
     session.add(payment)
     await session.flush()
     try:
         url = await run_in_threadpool(lambda: Paystack().initialize(
-            email=email, amount_cents=payment.amount_cents, currency="KES", reference=reference,
+            email=email, amount_cents=payment.amount_cents, currency=CURRENCY, reference=reference,
             callback_url=f"{settings.app_origin}/billing/return",
             metadata={"account_id": str(account_id), "plan": plan.code, "months": months}))
     except PaystackError as exc:

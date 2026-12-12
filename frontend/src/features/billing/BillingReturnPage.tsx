@@ -46,7 +46,7 @@ export function BillingReturnPage() {
           <span className="h-10 w-10 animate-spin rounded-full border-4 border-primary-soft border-t-primary" aria-hidden />
           <h1 className="m-0 text-[22px] font-extrabold">Confirming your payment…</h1>
           <p className="m-0 max-w-[420px] text-[15px] text-muted">
-            This usually takes a few seconds. Paying with M-Pesa or Airtel Money? Enter your PIN on your phone when asked.
+            This usually takes a few seconds. If your bank asks you to confirm the payment, do that first.
           </p>
           {Date.now() - started.current > 2 * 60_000 && (
             <p className="m-0 text-sm text-muted">Still waiting. You can leave this page: we will email you the receipt once it goes through.</p>

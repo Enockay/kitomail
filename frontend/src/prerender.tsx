@@ -63,15 +63,15 @@ export function structuredData(): object {
         featureList: [
           "Business email on your own domain", "DNS records (MX, SPF, DKIM, DMARC) added for you", "Webmail and phone setup links",
           "Transactional Email API: 1,000 free emails a month, more on every plan", "Email templates and scheduled sending",
-          "Delivery tracking and webhooks", "Pay with M-Pesa, Airtel Money or card",
+          "Delivery tracking and webhooks", "Priced in US dollars, paid by card",
         ],
-        offers: { "@type": "Offer", name: "Free trial", price: "0", priceCurrency: "KES", description: "One month free, no card needed, including 1,000 Email API emails a month" },
+        offers: { "@type": "Offer", name: "Free trial", price: "0", priceCurrency: "USD", description: "One month free, no card needed, including 1,000 Email API emails a month" },
       },
       {
         "@type": "WebAPI", "@id": `${SITE}/#email-api`, name: "KitoMail Email API", url: `${SITE}/docs`,
         description: "Transactional email API: send order confirmations, receipts, one-time codes and password resets from your own domain. 1,000 free emails a month and more on every plan, with templates, scheduled sending, delivery tracking and webhooks.",
         documentation: `${SITE}/docs`, provider: { "@id": `${SITE}/#org` }, areaServed: "KE",
-        offers: { "@type": "Offer", price: "0", priceCurrency: "KES", description: "1,000 emails a month free on the trial, more included in every plan; extra emails US$1 per 1,000" },
+        offers: { "@type": "Offer", price: "0", priceCurrency: "USD", description: "1,000 emails a month free on the trial, more included in every plan; extra emails US$1 per 1,000" },
       },
       {
         "@type": "FAQPage",

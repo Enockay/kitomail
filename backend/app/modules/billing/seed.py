@@ -1,5 +1,5 @@
-"""Plans for a new database. Prices are per month in cents: USD is the list price, KES is what Paystack charges
-(M-Pesa and Airtel Money only take shillings). Change them in the admin area. The seed never overwrites a plan."""
+"""Plans for a new database. Prices are per month in cents. Customers see and pay the USD price;
+the KES price is no longer charged. Change them in the admin area. The seed never overwrites a plan."""
 
 PLANS = [
     dict(code="trial", name="Trial", sort_order=0, price_usd_cents=0, price_kes_cents=0,

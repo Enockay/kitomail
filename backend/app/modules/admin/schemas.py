@@ -16,7 +16,7 @@ class AdminOverview(BaseModel):
     payments_pending: int
     mailboxes_paused: int
     trials_ending_soon: int         # within 3 days
-    mrr_kes_cents: int              # monthly value of active (paying) accounts at their plan's price
+    mrr_usd_cents: int              # monthly value of active (paying) accounts at their plan's price
     revenue_total_cents: int
     storage_used_mb: int
     domains_by_status: dict[str, int]
@@ -43,7 +43,7 @@ class PlanCount(BaseModel):
     code: str
     name: str
     accounts: int
-    price_kes_cents: int
+    price_usd_cents: int
 
 
 class Attention(BaseModel):
@@ -192,7 +192,7 @@ class AddTimeIn(BaseModel):
     plan_code: str = Field(max_length=32)
     months: int = Field(0, ge=0, le=24)
     days: int = Field(0, ge=0, le=90)
-    amount_kes: float = Field(0, ge=0, le=10_000_000)   # what the customer paid outside Paystack, if anything
+    amount_usd: float = Field(0, ge=0, le=100_000)   # what the customer paid outside Paystack, if anything
     channel: str = Field("bank", pattern="^(bank|cash|mpesa_direct|complimentary)$")
     note: str | None = Field(None, max_length=200)
 

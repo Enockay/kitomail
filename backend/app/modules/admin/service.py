@@ -52,7 +52,7 @@ async def overview(db: AsyncSession) -> s.AdminOverview:
 
     async def revenue(start: datetime, end: datetime) -> int:
         return int(await db.scalar(select(func.coalesce(func.sum(Payment.amount_cents), 0)).where(
-            Payment.status == "success", Payment.currency == "KES", Payment.paid_at >= start,
+            Payment.status == "success", Payment.currency == "USD", Payment.paid_at >= start,
             Payment.paid_at < end)) or 0)
 
     paid_until = (select(Subscription.account_id, func.max(Subscription.period_end).label("end"))
@@ -64,10 +64,10 @@ async def overview(db: AsyncSession) -> s.AdminOverview:
     trials_soon_rows = (await db.execute(trials_soon)).all()
 
     plan_rows = (await db.execute(
-        select(Plan.code, Plan.name, Plan.price_kes_cents, func.count(Account.id))
+        select(Plan.code, Plan.name, Plan.price_usd_cents, func.count(Account.id))
         .outerjoin(Account, (Account.plan_id == Plan.id) & (Account.status != "closed"))
         .group_by(Plan.id).order_by(Plan.sort_order))).all()
-    mrr = int(await db.scalar(select(func.coalesce(func.sum(Plan.price_kes_cents), 0))
+    mrr = int(await db.scalar(select(func.coalesce(func.sum(Plan.price_usd_cents), 0))
                               .join(Account, Account.plan_id == Plan.id).where(Account.status == "active")) or 0)
     domains_by_status: dict[str, int] = {st: n for st, n in (await db.execute(
         select(Domain.status, func.count()).where(Domain.deleted_at.is_(None)).group_by(Domain.status))).all()}
@@ -87,16 +87,16 @@ async def overview(db: AsyncSession) -> s.AdminOverview:
         mailboxes_paused=await db.scalar(select(func.count()).select_from(Mailbox).where(
             Mailbox.sending_paused_at.is_not(None), Mailbox.deleted_at.is_(None))) or 0,
         trials_ending_soon=len(trials_soon_rows),
-        mrr_kes_cents=mrr,
+        mrr_usd_cents=mrr,
         revenue_total_cents=int(await db.scalar(select(func.coalesce(func.sum(Payment.amount_cents), 0))
                                                 .where(Payment.status == "success",
-                                                       Payment.currency == "KES")) or 0),
+                                                       Payment.currency == "USD")) or 0),
         storage_used_mb=int(await db.scalar(select(func.coalesce(func.sum(Mailbox.used_mb), 0))
                                             .where(Mailbox.deleted_at.is_(None))) or 0),
         domains_by_status=domains_by_status,
         signups_daily=await _signups_daily(db, now),
         revenue_monthly=await _revenue_monthly(db, now),
-        plans=[s.PlanCount(code=c, name=n, price_kes_cents=p, accounts=k) for c, n, p, k in plan_rows],
+        plans=[s.PlanCount(code=c, name=n, price_usd_cents=p, accounts=k) for c, n, p, k in plan_rows],
         recent_signups=[_row(r) for r in (await db.execute(
             _account_rows().order_by(Account.created_at.desc()).limit(6))).all()],
         recent_payments=await payments(db, None, 6),
@@ -121,7 +121,7 @@ async def _revenue_monthly(db: AsyncSession, now: datetime, months: int = 6) -> 
     since = _month_start(now - timedelta(days=31 * (months - 1)))
     rows = {m: (int(a), int(n)) for m, a, n in (await db.execute(
         select(month, func.sum(Payment.amount_cents), func.count()).where(
-            Payment.status == "success", Payment.currency == "KES", Payment.paid_at >= since)
+            Payment.status == "success", Payment.currency == "USD", Payment.paid_at >= since)
         .group_by(month))).all()}
     out: list[s.MonthAmount] = []
     y, m = now.year, now.month
@@ -239,7 +239,7 @@ async def account_detail(db: AsyncSession, account_id: uuid.UUID) -> s.AdminAcco
                              .where(Payment.account_id == account_id)
                              .order_by(Payment.created_at.desc()).limit(50))).all()
     revenue, paid_count = (await db.execute(select(func.coalesce(func.sum(Payment.amount_cents), 0), func.count())
-                                            .where(Payment.account_id == account_id, Payment.currency == "KES",
+                                            .where(Payment.account_id == account_id, Payment.currency == "USD",
                                                    Payment.status == "success"))).one()
     notes = (await db.execute(select(AdminNote, User.email).outerjoin(User, User.id == AdminNote.author_id)
                               .where(AdminNote.account_id == account_id)
@@ -306,14 +306,14 @@ async def add_time(db: AsyncSession, account_id: uuid.UUID, body: s.AddTimeIn, a
         account.status = "trial"
     else:
         account.status = granted_status(account.status)
-    amount_cents = round(body.amount_kes * 100)
+    amount_cents = round(body.amount_usd * 100)
     if body.months >= 1:
         db.add(Payment(account_id=account_id, plan_id=plan.id, months=body.months, amount_cents=amount_cents,
-                       currency="KES", provider="manual", reference=f"man_{uuid7().hex[:24]}", status="success",
+                       currency="USD", provider="manual", reference=f"man_{uuid7().hex[:24]}", status="success",
                        channel=body.channel, paid_at=now, period_end=end, created_by=actor.id))
     await record(db, actor, "admin.add_time", "account", account_id,
                  {"plan": plan.code, "months": body.months, "days": body.days, "amount_cents": amount_cents,
-                  "channel": body.channel, "note": body.note, "until": end.isoformat()})
+                  "currency": "USD", "channel": body.channel, "note": body.note, "until": end.isoformat()})
     await db.flush()
     return await account_detail(db, account_id)
 

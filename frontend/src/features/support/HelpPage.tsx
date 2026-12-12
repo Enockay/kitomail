@@ -28,7 +28,7 @@ export const ARTICLES: Article[] = [
   a("Aliases", "What is an alias?",
     "An extra address, like info@ or sales@, that delivers to one or more mailboxes or other addresses. It costs no mailbox. Create them under Aliases."),
   a("Billing and payments", "How do I pay?",
-    "Under Billing choose a plan and the number of months, then pay with M-Pesa, Airtel Money or a Visa or Mastercard card through Paystack. Paying early adds the months after your current end date, so you lose no days. A receipt is emailed to you."),
+    "Under Billing choose a plan and the number of months, then pay in US dollars with a Visa or Mastercard card through Paystack. Paying early adds the months after your current end date, so you lose no days. A receipt is emailed to you."),
   a("Billing and payments", "What happens when my trial or plan ends?",
     "Your mailboxes keep receiving mail and nothing is deleted, but they stop sending until you renew. Renew on the Billing page at any time."),
   a("Billing and payments", "I paid but my plan has not updated",
@@ -59,7 +59,7 @@ export function HelpPage() {
       <div className="relative max-w-[560px]">
         <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted"><Icon name="search" size={18} /></span>
         <input type="search" value={q} onChange={(e) => setQ(e.target.value)} autoFocus className="input w-full pl-10"
-          placeholder="Search, e.g. DNS, password, M-Pesa, API" aria-label="Search help" />
+          placeholder="Search, e.g. DNS, password, billing, API" aria-label="Search help" />
       </div>
       {shown.length === 0 ? (
         <Card>

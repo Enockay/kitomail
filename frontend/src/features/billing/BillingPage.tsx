@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/Button";
 import { formatDate } from "@/lib/format";
 
 const PERIODS = [1, 3, 12] as const;
-const METHODS = ["M-Pesa", "Airtel Money", "Visa", "Mastercard"];
+const METHODS = ["Visa", "Mastercard"];
 
 function daysLeft(iso: string | null | undefined): number | null {
   if (!iso) return null;
@@ -102,7 +102,7 @@ export function BillingPage() {
 
         <div className="flex flex-wrap items-center gap-2 text-[13.5px] text-muted">
           Pay with {METHODS.map((m) => <span key={m} className="rounded-md border border-border bg-surface px-2 py-0.5 font-semibold text-text">{m}</span>)}
-          <span>· Secure checkout by Paystack. We never see your card or PIN.</span>
+          <span>· Charged in US dollars. Secure checkout by Paystack; we never see your card.</span>
         </div>
       </section>
 
@@ -142,7 +142,7 @@ export function BillingPage() {
 
 function PlanTile({ plan, months, current, disabled, loading, onPay }:
   { plan: BillingPlan; months: number; current: boolean; disabled: boolean; loading: boolean; onPay: () => void }) {
-  const total = plan.price_kes_cents * months;
+  const total = plan.price_usd_cents * months;
   return (
     <div className={`card flex flex-col gap-3 ${current ? "ring-2 ring-primary" : ""}`}>
       <div className="flex items-center justify-between gap-2">
@@ -150,9 +150,8 @@ function PlanTile({ plan, months, current, disabled, loading, onPay }:
         {current && <StatusChip tone="info" label="Your plan" dot={false} />}
       </div>
       <div>
-        <span className="text-[28px] font-extrabold tracking-[-0.02em]">{formatKes(plan.price_kes_cents)}</span>
+        <span className="text-[28px] font-extrabold tracking-[-0.02em]">{formatUsd(plan.price_usd_cents)}</span>
         <span className="text-[14px] text-muted"> / month</span>
-        {plan.price_usd_cents > 0 && <div className="text-[13px] text-muted">{formatUsd(plan.price_usd_cents)} a month</div>}
       </div>
       <ul className="m-0 flex list-none flex-col gap-1.5 p-0 text-[14px]">
         <li>{plan.max_domains} {plan.max_domains === 1 ? "domain" : "domains"}</li>
@@ -160,9 +159,10 @@ function PlanTile({ plan, months, current, disabled, loading, onPay }:
         <li>{formatMb(plan.storage_mb_per_mailbox)} per mailbox</li>
         <li>{plan.outbound_per_day_per_mailbox} emails a day per mailbox</li>
         <li>{plan.max_aliases} aliases</li>
+        {(plan.api_emails_per_month ?? 0) > 0 && <li>{plan.api_emails_per_month.toLocaleString("en-US")} Email API emails a month</li>}
       </ul>
       <Button className="mt-auto" disabled={disabled} loading={loading} onClick={onPay}>
-        Pay {formatKes(total)}{months > 1 ? ` for ${months} months` : ""}
+        Pay {formatUsd(total)}{months > 1 ? ` for ${months} months` : ""}
       </Button>
     </div>
   );

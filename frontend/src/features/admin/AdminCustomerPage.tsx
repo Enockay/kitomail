@@ -94,7 +94,7 @@ export function AdminCustomerPage() {
           <Metric label="Storage used" value={formatStorage(d.totals.storage_used_mb)}
             note={d.totals.storage_quota_mb ? `of ${formatStorage(d.totals.storage_quota_mb)} given` : ""}
             bar={d.totals.storage_quota_mb ? d.totals.storage_used_mb / d.totals.storage_quota_mb : undefined} />
-          <Metric label="Paid to date" value={formatKes(d.totals.lifetime_revenue_cents)}
+          <Metric label="Paid to date" value={formatKes(d.totals.lifetime_revenue_cents, "USD")}
             note={`${d.totals.payments_success} ${d.totals.payments_success === 1 ? "payment" : "payments"}`} />
         </div>
       </section>
@@ -120,7 +120,7 @@ export function AdminCustomerPage() {
       {tab === "notes" && <NotesTab d={d} id={id} onDone={done} />}
 
       <AddTimeDialog open={action === "time"} onClose={() => setAction(null)} id={id} current={a.plan_code ?? "starter"}
-        plans={plans.map((p) => [p.code, p.name, p.price_kes_cents])} onDone={done} />
+        plans={plans.map((p) => [p.code, p.name, p.price_usd_cents])} onDone={done} />
       <ChangePlanDialog open={action === "plan"} onClose={() => setAction(null)} id={id} current={a.plan_code ?? ""}
         plans={plans.map((p) => [p.code, p.name])} onDone={done} />
       <SuspendDialog open={action === "suspend"} onClose={() => setAction(null)} id={id} name={a.name} onDone={done} />
@@ -394,7 +394,7 @@ function DeleteMailboxDialog({ m, id, onClose, onDone }: { m: AdminMailbox; id: 
 function BillingTab({ d }: { d: AdminAccountDetail }) {
   return (
     <div className="flex flex-col gap-[22px]">
-      <Card title="Payments" subtitle={`${formatKes(d.totals.lifetime_revenue_cents)} paid to date`}>
+      <Card title="Payments" subtitle={`${formatKes(d.totals.lifetime_revenue_cents, "USD")} paid to date`}>
         {d.payments.length === 0 ? <p className="text-[14.5px] text-muted">No payments yet.</p> : (
           <div className="overflow-x-auto">
             <table className="data-table min-w-[720px]">
@@ -601,7 +601,7 @@ function AddTimeDialog({ open, onClose, id, current, plans, onDone }:
   const save = useMutation({
     mutationFn: () => adminApi.addTime(id, {
       plan_code: plan, months: m, days: Math.max(0, Math.floor(Number(days) || 0)), channel,
-      amount_kes: channel === "complimentary" ? 0 : Number(amount || suggested), note: note.trim() || null,
+      amount_usd: channel === "complimentary" ? 0 : Number(amount || suggested), note: note.trim() || null,
     }),
     onSuccess: onDone,
   });
@@ -621,8 +621,8 @@ function AddTimeDialog({ open, onClose, id, current, plans, onDone }:
           {Object.entries(MANUAL_CHANNEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </Select>
         {channel !== "complimentary" && m > 0 && (
-          <Field label="Amount received (KES)" name="amount" inputMode="decimal" value={amount} placeholder={String(suggested)}
-            onChange={(e) => setAmount(e.target.value)} hint={`Plan price for ${m} ${m === 1 ? "month" : "months"}: ${formatKes(price * m)}`} />
+          <Field label="Amount received (US$)" name="amount" inputMode="decimal" value={amount} placeholder={String(suggested)}
+            onChange={(e) => setAmount(e.target.value)} hint={`Plan price for ${m} ${m === 1 ? "month" : "months"}: ${formatKes(price * m, "USD")}`} />
         )}
         <Field label="Note (optional)" name="note" maxLength={200} value={note} onChange={(e) => setNote(e.target.value)}
           placeholder="For example: Equity bank ref 8823" />

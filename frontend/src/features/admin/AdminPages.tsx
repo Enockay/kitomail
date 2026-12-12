@@ -70,12 +70,12 @@ export function AdminOverviewPage() {
         <Kpi label="Paying customers" value={paying.toLocaleString()} to="/admin/customers?status=active"
           icon={<Icon name="check" size={18} />}
           note={<>{live ? Math.round((paying / live) * 100) : 0}% of customers · {by.trial ?? 0} on trial</>} />
-        <Kpi label="Monthly recurring revenue" value={formatKes(o.mrr_kes_cents)} icon={<Icon name="pulse" size={18} />}
+        <Kpi label="Monthly recurring revenue" value={formatKes(o.mrr_usd_cents, "USD")} icon={<Icon name="pulse" size={18} />}
           note="What paying customers' plans bring in each month" />
-        <Kpi label="Revenue this month" value={formatKes(o.revenue_this_month_cents)} to="/admin/payments"
+        <Kpi label="Revenue this month" value={formatKes(o.revenue_this_month_cents, "USD")} to="/admin/payments"
           icon={<Icon name="card" size={18} />}
           trend={pct(o.revenue_this_month_cents, o.revenue_last_month_cents)}
-          note={<>last month {formatKes(o.revenue_last_month_cents)}</>} />
+          note={<>last month {formatKes(o.revenue_last_month_cents, "USD")}</>} />
       </div>
 
       <div className="grid gap-[22px] xl:grid-cols-3">
@@ -93,9 +93,9 @@ export function AdminOverviewPage() {
       </div>
 
       <div className="grid gap-[22px] xl:grid-cols-3">
-        <Card title="Revenue" subtitle={`${formatKes(revenue6)} in the last 6 months · ${formatKes(o.revenue_total_cents)} all time`}
+        <Card title="Revenue" subtitle={`${formatKes(revenue6, "USD")} in the last 6 months · ${formatKes(o.revenue_total_cents, "USD")} all time`}
           className="xl:col-span-2">
-          <BarChart label="Revenue per month, last 6 months" format={(v) => `KES ${short(v)}`}
+          <BarChart label="Revenue per month, last 6 months" format={(v) => `US$${short(v)}`}
             data={o.revenue_monthly.map((m) => ({
               key: m.month, axis: monthName(m.month), value: m.amount_cents,
               tip: `${monthName(m.month, true)} · ${m.payments} ${m.payments === 1 ? "payment" : "payments"}`,
@@ -104,7 +104,7 @@ export function AdminOverviewPage() {
         <Card title="Customers by plan" actions={<Link to="/admin/plans" className="text-[13.5px] font-bold text-primary">Plans</Link>}>
           <BarList rows={o.plans.map((p) => ({
             key: p.code, label: p.name, value: p.accounts,
-            display: p.price_kes_cents ? `${p.accounts} · ${formatKes(p.price_kes_cents)}/mo` : String(p.accounts),
+            display: p.price_usd_cents ? `${p.accounts} · ${formatKes(p.price_usd_cents, "USD")}/mo` : String(p.accounts),
           }))} />
         </Card>
       </div>
@@ -403,7 +403,7 @@ function NewCustomerDialog({ open, onClose }: { open: boolean; onClose: () => vo
 function PlanRow({ plan }: { plan: AdminPlan }) {
   const qc = useQueryClient();
   const init = () => ({
-    name: plan.name, price: String(plan.price_kes_cents / 100), usd: String(plan.price_usd_cents / 100), domains: String(plan.max_domains),
+    name: plan.name, usd: String(plan.price_usd_cents / 100), domains: String(plan.max_domains),
     mailboxes: String(plan.max_mailboxes), storage: String(plan.storage_mb_per_mailbox / 1024),
     daily: String(plan.outbound_per_day_per_mailbox), api: String(plan.api_emails_per_month),
   });
@@ -439,10 +439,9 @@ function PlanRow({ plan }: { plan: AdminPlan }) {
           {plan.is_active ? "Stop selling" : "Sell again"}
         </Button>
       )}>
-      <div className="grid gap-3 sm:grid-cols-4 xl:grid-cols-8">
+      <div className="grid gap-3 sm:grid-cols-4 xl:grid-cols-7">
         {input("name", "Name")}
         {input("usd", "Price a month", { suffix: "USD", disabled: isTrial })}
-        {input("price", "Charged in", { suffix: "KES", disabled: isTrial })}
         {input("domains", "Domains")}
         {input("mailboxes", "Mailboxes")}
         {input("storage", "Storage each", { suffix: "GB" })}
@@ -451,7 +450,7 @@ function PlanRow({ plan }: { plan: AdminPlan }) {
       </div>
       <div className="mt-4 flex flex-wrap items-center gap-3">
         <Button disabled={!dirty} loading={save.isPending} onClick={() => save.mutate({
-          name: f.name.trim(), price_kes: isTrial ? undefined : Number(f.price), price_usd: isTrial ? undefined : Number(f.usd), max_domains: Number(f.domains),
+          name: f.name.trim(), price_usd: isTrial ? undefined : Number(f.usd), max_domains: Number(f.domains),
           max_mailboxes: Number(f.mailboxes), storage_mb_per_mailbox: Math.round(Number(f.storage) * 1024),
           outbound_per_day_per_mailbox: Number(f.daily), api_emails_per_month: Number(f.api),
         })}>Save {plan.name}</Button>
@@ -459,7 +458,7 @@ function PlanRow({ plan }: { plan: AdminPlan }) {
         {save.isError && <span className="text-[14px] text-danger">{errorMessage(save.error)}</span>}
         {save.isSuccess && !dirty && <span className="text-[14px] text-ok">Saved</span>}
       </div>
-      <p className="mt-3 text-[13px] text-muted">The USD price is what the website shows. Paystack charges the KES amount, because M-Pesa and Airtel Money only take shillings. New limits apply to every customer on this plan straight away; a new price applies from the next payment.</p>
+      <p className="mt-3 text-[13px] text-muted">Customers see and pay this price in US dollars, by card. New limits apply to every customer on this plan straight away; a new price applies from the next payment.</p>
     </Card>
   );
 }
@@ -512,10 +511,10 @@ export function AdminPaymentsPage() {
     },
   });
   const items = list.data ?? [];
-  const received = items.filter((p) => p.status === "success" && p.currency === "KES").reduce((n, p) => n + p.amount_cents, 0);
+  const received = items.filter((p) => p.status === "success" && p.currency === "USD").reduce((n, p) => n + p.amount_cents, 0);
   return (
     <>
-      <PageHeader title="Payments" subtitle={status === "" ? `${formatKes(received)} received in the last ${items.length} payments` : " "}
+      <PageHeader title="Payments" subtitle={status === "" ? `${formatKes(received, "USD")} received in the last ${items.length} payments` : " "}
         actions={
           <Select label="Status" hideLabel value={status} onChange={(e) => setParams(e.target.value ? { status: e.target.value } : {})}>
             <option value="">All payments</option><option value="success">Paid</option><option value="pending">Waiting</option>

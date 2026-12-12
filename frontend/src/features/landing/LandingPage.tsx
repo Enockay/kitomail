@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { publicApi } from "@/api/admin";
-import { formatKes, formatUsd } from "@/api/billing";
+import { formatUsd } from "@/api/billing";
 import { API_BASE } from "@/api/emailApi";
 import { Logo } from "@/components/layout/AuthLayout";
 import { DomainHealthCard } from "@/components/marketing/ProductPreview";
@@ -25,13 +25,13 @@ const NAV = [
 
 const APPS = ["Webmail", "iPhone Mail", "Gmail app", "Outlook", "Apple Mail", "Thunderbird"];
 
-const PAY = ["M-Pesa", "Airtel Money", "Visa", "Mastercard"];
+const PAY = ["Visa", "Mastercard"];
 
 const STATS = [
   { value: "4 records", label: "MX, SPF, DKIM and DMARC added for you" },
   { value: "1 minute", label: "to set up a phone from a setup link" },
   { value: "1,000 free", label: "Email API emails a month on the trial, and more on every paid plan" },
-  { value: "M-Pesa", label: "Airtel Money, Visa and Mastercard too" },
+  { value: "No contract", label: "pay for 1, 3 or 12 months in US dollars by card" },
 ];
 
 const STEPS = [
@@ -58,7 +58,7 @@ export const FAQ = [
   { q: "Can I use my .co.ke domain?", a: "Yes. KitoMail works with any domain you own, wherever you bought it: .co.ke, .ke, .com, .org and the rest. You keep the domain and your website; we only add the records email needs." },
   { q: "How long does setup take?", a: "Adding your domain and creating mailboxes takes a few minutes. New DNS records usually start working within an hour, though a few providers take longer. We check them for you and tell you the moment mail is ready." },
   { q: "Which apps work?", a: "Every mailbox works in the browser at mail.kitomailer.com, with nothing to install. It also works in any app that speaks IMAP and SMTP: the iPhone and Android mail apps, Gmail, Outlook, Apple Mail and Thunderbird. iPhones get a one-tap setup profile." },
-  { q: "How do I pay?", a: "With M-Pesa, Airtel Money, Visa or Mastercard. You pay for 1, 3 or 12 months at a time and nothing renews on its own. We remind you three days before your plan ends." },
+  { q: "How do I pay?", a: "In US dollars, with a Visa or Mastercard card through Paystack. You pay for 1, 3 or 12 months at a time and nothing renews on its own. We remind you three days before your plan ends." },
   { q: "Do you have an email API for sending from my website or app?", a: "Yes. The KitoMail Email API sends order confirmations, receipts, one-time codes and password resets from your own domain with one HTTPS request, signed with DKIM. It has templates, scheduled sending, delivery tracking and webhooks, with examples in cURL, Node.js, Python and PHP at kitomailer.com/docs." },
   { q: "How many emails can I send through the Email API?", a: "Every plan includes Email API emails each month: 1,000 on the free trial and more on paid plans (see Pricing). Each recipient counts once, and the count starts again on the 1st. When they run out you buy more in the dashboard: type a dollar amount and see how many emails it buys: US$1 gets 1,000, paid by card. Bought emails never expire. Your team's mailboxes have their own sending allowance, separate from the API." },
   { q: "What happens after the trial?", a: "The trial needs no card. If you do not choose a plan, sending pauses but mail keeps arriving, so nothing is lost while you decide." },
@@ -393,7 +393,7 @@ function usePlans() {
       mailboxes: l?.max_mailboxes ?? p.mailboxes,
       storage: l ? `${Math.round(l.storage_mb_per_mailbox / 1024)} GB` : p.storage,
       api: l?.api_emails_per_month ?? p.api,
-      price: l?.price_kes_cents ?? null,
+      price: l?.price_usd_cents ?? null,
       usd: l?.price_usd_cents ?? null,
     }];
   });
@@ -418,13 +418,13 @@ function Plans() {
               {p.price !== null && (
                 <div className={`mt-5 flex items-baseline gap-1.5 ${p.featured ? "text-text" : "text-white"}`}>
                   {p.code === "trial" ? <span className="text-[30px] font-extrabold tracking-[-0.03em]">Free</span> : <>
-                    <span className="text-[30px] font-extrabold tracking-[-0.03em]">{p.usd ? formatUsd(p.usd) : formatKes(p.price)}</span>
+                    <span className="text-[30px] font-extrabold tracking-[-0.03em]">{formatUsd(p.usd ?? 0)}</span>
                     <span className={`text-[14px] ${p.featured ? "text-muted" : "text-navy-text"}`}>/ month</span>
                   </>}
                 </div>
               )}
               {p.price !== null && (p.code === "trial" || !!p.usd) && (
-                <div className={`text-[13px] ${p.featured ? "text-muted" : "text-navy-text"}`}>{p.code === "trial" ? "For your first month, no card needed" : `About ${formatKes(p.price)}, by M-Pesa, Airtel Money or card`}</div>
+                <div className={`text-[13px] ${p.featured ? "text-muted" : "text-navy-text"}`}>{p.code === "trial" ? "For your first month, no card needed" : "Paid in US dollars by Visa or Mastercard"}</div>
               )}
               <div className={`mt-6 border-t pt-6 ${p.featured ? "border-border" : "border-white/10"}`}>
                 <ul className={`flex list-none flex-col gap-3 p-0 text-[14.5px] ${p.featured ? "text-text" : "text-white"}`}>

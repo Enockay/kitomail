@@ -1,4 +1,5 @@
 import { api } from "./client";
+import { formatKes } from "./billing";
 import type { Schema } from "./schema";
 
 export type AdminOverview = Schema<"AdminOverview">;
@@ -125,7 +126,7 @@ export function countryName(code: string | null | undefined): string {
 
 /** Plain sentences for admin and customer audit actions. */
 export function describeActivity(action: string, m: Record<string, unknown>): string {
-  const money = (c: unknown) => `KES ${(Number(c) / 100).toLocaleString("en-KE")}`;
+  const money = (c: unknown) => formatKes(Number(c), String(m.currency ?? "KES"));   // older entries were in shillings
   switch (action) {
     case "admin.add_time": {
       const parts = [m.months ? `${m.months} month${m.months === 1 ? "" : "s"}` : "",

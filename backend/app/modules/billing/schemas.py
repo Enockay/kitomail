@@ -14,6 +14,7 @@ class BillingPlanOut(BaseModel):
     max_aliases: int
     storage_mb_per_mailbox: int
     outbound_per_day_per_mailbox: int
+    api_emails_per_month: int = 0
 
 
 class PaymentOut(BaseModel):
