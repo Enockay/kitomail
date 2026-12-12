@@ -720,3 +720,35 @@ async def activity(db: AsyncSession, limit: int) -> list[s.AdminActivity]:
                             account_name=name, action=a.action, meta=a.meta or {}) for a, email, name in rows]
 
 
+
+
+# --- Backups (written by infra/mailstack/server/backup-report.sh on the server) -----------------------------
+
+BACKUP_LATE_AFTER = timedelta(hours=30)
+BACKUP_STUCK_AFTER = timedelta(hours=4)
+_BACKUP_EMPTY = {
+    "local": ("never_run", "No backup has reported yet. The nightly job records its progress here after its next run."),
+    "offsite": ("not_set_up", "Off-site copies are not set up yet."),
+}
+
+
+def backup_part(kind: str, raw: dict[str, Any] | None, now: datetime) -> s.BackupPart:
+    if not raw:
+        state, detail = _BACKUP_EMPTY[kind]
+        return s.BackupPart(state=state, detail=detail)
+    part = s.BackupPart.model_validate(raw)
+    if part.state == "running" and part.started_at and now - part.started_at > BACKUP_STUCK_AFTER:
+        part.state = "failed"
+        part.detail = f"Stopped without finishing (last step: {part.detail}). See /var/log/kitomail-backup.log."
+    elif part.state == "ok" and part.last_ok_at and now - part.last_ok_at > BACKUP_LATE_AFTER:
+        part.state = "late"
+        part.detail = "No backup has finished in over a day. Check the server's cron and /var/log/kitomail-backup.log."
+    return part
+
+
+async def backups(db: AsyncSession) -> s.BackupsOut:
+    setting = await db.get(Setting, "backup_status")
+    value = setting.value if setting and isinstance(setting.value, dict) else {}
+    now = utcnow()
+    return s.BackupsOut(local=backup_part("local", value.get("local"), now),
+                        offsite=backup_part("offsite", value.get("offsite"), now))

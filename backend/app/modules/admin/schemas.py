@@ -339,3 +339,20 @@ class AdminPasswordOut(BaseModel):
 
 
 AdminOverview.model_rebuild()
+
+
+class BackupPart(BaseModel):
+    state: str = Field(description="not_set_up, never_run, running, ok, failed, or late (no good backup in 30 hours)")
+    detail: str
+    at: datetime | None = None              # last update of this part
+    started_at: datetime | None = None      # when the run in progress (or the last run) began
+    last_ok_at: datetime | None = None
+    last_failed_at: datetime | None = None
+    snapshot: str | None = None             # local: the date; off-site: the restic snapshot id
+    size: str | None = None
+
+
+class BackupsOut(BaseModel):
+    local: BackupPart
+    offsite: BackupPart
+    schedule: str = "Every night at 02:30 server time"

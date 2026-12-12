@@ -212,3 +212,8 @@ async def activity(ctx: PlatformAdmin, db: DB, limit: int = Query(100, ge=1, le=
 async def public_plans(db: DB) -> s.PublicPlans:
     """Plans for the website. Prices are null until an admin chooses to show them."""
     return await service.public_plans(db)
+
+
+@router.get("/backups", response_model=s.BackupsOut)
+async def backups(ctx: PlatformAdmin, db: DB) -> s.BackupsOut:
+    return await service.backups(db)

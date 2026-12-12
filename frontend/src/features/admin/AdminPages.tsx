@@ -15,6 +15,7 @@ import { Field, Select } from "@/components/ui/Field";
 import { MobileItem, MobileList } from "@/components/ui/MobileList";
 import { formatDate, timeAgo } from "@/lib/format";
 import { BarChart, BarList, Kpi } from "./AdminCharts";
+import { BackupsCard } from "./BackupsCard";
 import { PaymentChip, Stat, StatusChip } from "./AdminLayout";
 
 /* ---------- Overview ---------- */
@@ -118,6 +119,8 @@ export function AdminOverviewPage() {
         <Stat label="Mailboxes paused" value={o.mailboxes_paused} tone={o.mailboxes_paused ? "text-danger" : "text-text"}
           note="Sending stopped for possible spam" to="/admin/sending" />
       </div>
+
+      <BackupsCard />
 
       <div className="grid gap-[22px] xl:grid-cols-2">
         <Card title="Needs attention" subtitle={o.attention.length ? `${o.attention.length} ${o.attention.length === 1 ? "item" : "items"}` : undefined}>

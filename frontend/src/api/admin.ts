@@ -29,6 +29,7 @@ const d = <T,>(p: Promise<{ data: T }>) => p.then((r) => r.data);
 
 export const adminApi = {
   overview: () => d(api.get<AdminOverview>("/admin/overview")),
+  backups: () => d(api.get<Schema<"BackupsOut">>("/admin/backups")),
   accounts: (params: { q?: string; status?: string; limit?: number; offset?: number }) =>
     d(api.get<Schema<"AdminAccountList">>("/admin/accounts", { params })),
   account: (id: string) => d(api.get<AdminAccountDetail>(`/admin/accounts/${id}`)),

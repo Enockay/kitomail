@@ -1522,6 +1522,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/backups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Backups */
+        get: operations["backups_api_v1_admin_backups_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/email-api/overview": {
         parameters: {
             query?: never;
@@ -3000,6 +3017,38 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+        };
+        /** BackupPart */
+        BackupPart: {
+            /**
+             * State
+             * @description not_set_up, never_run, running, ok, failed, or late (no good backup in 30 hours)
+             */
+            state: string;
+            /** Detail */
+            detail: string;
+            /** At */
+            at?: string | null;
+            /** Started At */
+            started_at?: string | null;
+            /** Last Ok At */
+            last_ok_at?: string | null;
+            /** Last Failed At */
+            last_failed_at?: string | null;
+            /** Snapshot */
+            snapshot?: string | null;
+            /** Size */
+            size?: string | null;
+        };
+        /** BackupsOut */
+        BackupsOut: {
+            local: components["schemas"]["BackupPart"];
+            offsite: components["schemas"]["BackupPart"];
+            /**
+             * Schedule
+             * @default Every night at 02:30 server time
+             */
+            schedule: string;
         };
         /** BillingOut */
         BillingOut: {
@@ -7859,6 +7908,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AdminActivity"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    backups_api_v1_admin_backups_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupsOut"];
                 };
             };
             /** @description Validation Error */
