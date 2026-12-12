@@ -43,6 +43,8 @@ class Settings(BaseSettings):
     smtp_pass: str = ""
     smtp_tls: bool = False          # implicit TLS (465); STARTTLS is used when the server offers it
     mail_from: str = "KitoMail <no-reply@kitomail.com>"
+    # Where the dashboard's Support button sends customers' messages. Replies go straight back to the customer.
+    support_email: str = "support@kitomailer.com"
 
     # Email API delivery. Empty means the platform SMTP settings above. Point these at a separate Postfix
     # service (e.g. one bound to a second IP) to keep API mail apart from mailbox mail.

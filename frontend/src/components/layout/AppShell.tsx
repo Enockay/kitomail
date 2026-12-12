@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/Button";
 import { Icon, type IconName } from "@/components/ui/Icon";
 import { useMe } from "@/routes/guards";
 import { useAuth } from "@/store/auth";
+import { SupportProvider } from "@/features/support/SupportWidget";
 
 const NAV: { to: string; label: string; icon: IconName }[] = [
   { to: "/", label: "Dashboard", icon: "dashboard" },
@@ -126,6 +127,7 @@ export function AppShell() {
   const name = me?.full_name || me?.email || "";
 
   return (
+    <SupportProvider>
     <div className="flex min-h-screen flex-col bg-bg md:flex-row">
       {/* Phone header */}
       <header className="sticky top-0 z-30 flex items-center justify-between bg-navy px-4 py-3 md:hidden">
@@ -181,5 +183,6 @@ export function AppShell() {
         </main>
       </div>
     </div>
+    </SupportProvider>
   );
 }

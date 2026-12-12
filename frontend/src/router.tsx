@@ -19,6 +19,9 @@ import { BillingPage } from "@/features/billing/BillingPage";
 import { BillingReturnPage } from "@/features/billing/BillingReturnPage";
 import { AdminCustomerPage } from "@/features/admin/AdminCustomerPage";
 import { AdminEmailApiPage } from "@/features/admin/AdminEmailApiPage";
+import { AdminSupportPage } from "@/features/admin/AdminSupportPage";
+import { HelpPage } from "@/features/support/HelpPage";
+import { SupportPage } from "@/features/support/SupportPage";
 import { AdminLayout, RequireAdmin } from "@/features/admin/AdminLayout";
 import {
   AdminActivityPage, AdminCustomersPage, AdminOverviewPage, AdminPaymentsPage, AdminPlansPage, AdminSendingPage,
@@ -52,6 +55,8 @@ export const router = createBrowserRouter([
       { path: "email-api", element: <EmailApiPage /> },
       { path: "billing", element: <BillingPage /> },
       { path: "billing/return", element: <BillingReturnPage /> },
+      { path: "help", element: <HelpPage /> },
+      { path: "support", element: <SupportPage /> },
       { path: "team", element: <Placeholder title="Team" /> },
       { path: "settings", element: <Placeholder title="Settings" /> },
     ],
@@ -67,6 +72,7 @@ export const router = createBrowserRouter([
       { path: "payments", element: <AdminPaymentsPage /> },
       { path: "email-api", element: <AdminEmailApiPage /> },
       { path: "sending", element: <AdminSendingPage /> },
+      { path: "support", element: <AdminSupportPage /> },
       { path: "activity", element: <AdminActivityPage /> },
     ],
   },

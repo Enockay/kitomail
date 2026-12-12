@@ -11,6 +11,7 @@ const NAV: { to: string; label: string; icon: IconName }[] = [
   { to: "/admin/payments", label: "Payments", icon: "card" },
   { to: "/admin/email-api", label: "Email API", icon: "code" },
   { to: "/admin/sending", label: "Sending", icon: "pause" },
+  { to: "/admin/support", label: "Support", icon: "help" },
   { to: "/admin/activity", label: "Activity log", icon: "pulse" },
 ];
 

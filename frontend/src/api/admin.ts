@@ -154,6 +154,8 @@ export function describeActivity(action: string, m: Record<string, unknown>): st
     case "admin.update_plan": return `Edited the ${m.plan} plan`;
     case "admin.show_prices": return m.show_prices ? "Turned on prices on the website" : "Hid prices on the website";
     case "admin.recheck_payment": return `Asked Paystack about ${m.reference}`;
+    case "admin.support_close": return `Closed support request ${m.number}: ${m.subject}`;
+    case "admin.support_reopen": return `Reopened support request ${m.number}`;
     case "admin.api_pause": return `Paused Email API sending: ${m.reason}`;
     case "admin.api_resume": return "Resumed Email API sending";
     case "admin.api_limit": return m.to === null || m.to === undefined ? "Set the Email API emails back to the plan's"

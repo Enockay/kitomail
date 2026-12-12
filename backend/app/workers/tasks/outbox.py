@@ -36,6 +36,7 @@ HANDLERS: dict[str, str] = {
     "mailbox.deleted": "app.workers.tasks.mailboxes.disable",
     "mailbox.provisioned": "app.workers.tasks.setup.first_link",
     "alias.changed": "app.workers.tasks.aliases.sync",
+    "support.created": "app.workers.tasks.support.notify",
     "alias.deleted": "app.workers.tasks.aliases.remove",
     "setup.link_created": "app.workers.tasks.setup.send_link",
     "setup.welcome_requested": "app.workers.tasks.setup.welcome",

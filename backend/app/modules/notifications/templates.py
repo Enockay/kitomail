@@ -383,6 +383,46 @@ def api_emails_received(full_name: str | None, emails: int, amount_cents: int, c
     )
 
 
+def support_received(full_name: str | None, number: str, kind: str, subject: str, message: str,
+                     link: str) -> Email:
+    idea = kind == "idea"
+    quoted = message if len(message) <= 600 else message[:600] + "..."
+    return Email(
+        subject=f"[{number}] We got your {'idea' if idea else 'message'}: {subject}",
+        preheader=("Thank you. Reply to this email to add anything." if idea
+                   else "We'll reply by email. Reply to this email to add anything."),
+        heading="Thank you for your idea" if idea else "We got your message",
+        greeting=first_name(full_name),
+        paragraphs=[("We read every suggestion and use them to decide what to build next." if idea
+                     else "Our team will reply to this email address. If you think of anything else, reply to this "
+                          "email and keep the reference in the subject."),
+                    f"What you wrote: \u201c{quoted}\u201d"],
+        steps=[f"Reference: {number}", f"Subject: {subject}"],
+        button_text="Open KitoMail",
+        button_url=link,
+        footer="You are receiving this because you contacted KitoMail support.",
+    )
+
+
+def support_inbox(number: str, kind: str, topic: str, subject: str, message: str, who: str, account: str,
+                  plan: str, page: str | None, admin_link: str) -> Email:
+    """To the support team. Reply-To is the customer, so answering is just hitting reply."""
+    rows = [("From", who), ("Account", account), ("Plan", plan), ("Topic", topic), ("Reference", number)]
+    if page:
+        rows.append(("Asked from", page))
+    return Email(
+        subject=f"[{number}] {'Idea' if kind == 'idea' else 'Support'} - {topic}: {subject}",
+        preheader=f"From {who} ({account}). Reply to answer them directly.",
+        heading=subject,
+        paragraphs=message.split("\n\n"),
+        sections=[Section(title="Details", rows=rows)],
+        button_text="Open in admin",
+        button_url=admin_link,
+        note="Reply to this email to answer the customer directly. Close it in admin once it's done.",
+        footer="Sent by the Support button in the KitoMail dashboard.",
+    )
+
+
 def renewal_reminder(full_name: str | None, paid_until: datetime, link: str) -> Email:
     return Email(
         subject=f"Your KitoMail plan ends on {_day(paid_until)}",

@@ -24,6 +24,11 @@ const PATHS = {
   pulse: "M3 12h4l2-5 4 10 2-5h6",
   code: "M8 7l-5 5 5 5M16 7l5 5-5 5M13.5 4l-3 16",
   copy: "M9 9h11v11H9zM5 15H4V4h11v1",
+  help: "M12 3a9 9 0 100 18 9 9 0 000-18zM9.5 9.5a2.5 2.5 0 114 2c-.9.6-1.5 1.1-1.5 2.2M12 17h.01",
+  close: "M6 6l12 12M18 6L6 18",
+  idea: "M9 18h6M10 21h4M12 3a6 6 0 00-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0012 3z",
+  book: "M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2zM4 5v16M8 7h7",
+  chat: "M4 5h16v11H9l-5 4z",
 } as const;
 
 export type IconName = keyof typeof PATHS;

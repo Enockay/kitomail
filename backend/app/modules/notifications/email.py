@@ -13,9 +13,11 @@ if TYPE_CHECKING:
     from app.modules.notifications.templates import Email
 
 
-def send_email(to: str, subject: str, text: str, html: str | None = None) -> None:
+def send_email(to: str, subject: str, text: str, html: str | None = None, reply_to: str | None = None) -> None:
     msg = EmailMessage()
     msg["From"], msg["To"], msg["Subject"] = settings.mail_from, to, subject
+    if reply_to:
+        msg["Reply-To"] = reply_to
     msg["Date"] = formatdate(localtime=False)
     msg["Message-ID"] = make_msgid(domain=settings.platform_domain)
     msg.set_content(text)
@@ -35,7 +37,7 @@ def send_email(to: str, subject: str, text: str, html: str | None = None) -> Non
         server.send_message(msg)
 
 
-def send_template(to: str, email: "Email") -> None:
+def send_template(to: str, email: "Email", reply_to: str | None = None) -> None:
     from app.modules.notifications.templates import render
     text, html = render(email)
-    send_email(to, email.subject, text, html)
+    send_email(to, email.subject, text, html, reply_to=reply_to)
